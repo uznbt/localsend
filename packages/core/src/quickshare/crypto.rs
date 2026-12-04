@@ -111,11 +111,39 @@ fn public_key_message(secret: &p256::SecretKey) -> Vec<u8> {
     let key = securemessage::GenericPublicKey {
         r#type: Some(consts::PUBLIC_KEY_EC_P256),
         ec_p256_public_key: Some(securemessage::EcP256PublicKey {
-            x: Some(point.x().expect("an uncompressed point has an x").to_vec()),
-            y: Some(point.y().expect("an uncompressed point has a y").to_vec()),
+            x: Some(coordinate_bytes(
+                point.x().expect("an uncompressed point has an x"),
+            )),
+            y: Some(coordinate_bytes(
+                point.y().expect("an uncompressed point has a y"),
+            )),
         }),
     };
     key.encode_to_vec()
+}
+
+/// Encodes a P-256 coordinate as a big-endian two's-complement integer, the
+/// way Android's `BigInteger` reads it: the minimal big-endian form, with a
+/// leading zero byte when the highest bit is set. Sending the raw 32 bytes
+/// makes Android interpret half of all coordinates as negative and abort the
+/// handshake with "Point encoding must use only non-negative integers".
+fn coordinate_bytes(coordinate: &[u8]) -> Vec<u8> {
+    let first_nonzero = coordinate
+        .iter()
+        .position(|&byte| byte != 0)
+        .unwrap_or(coordinate.len());
+    let coordinate = &coordinate[first_nonzero..];
+    if coordinate.is_empty() {
+        return vec![0];
+    }
+    if coordinate[0] & 0x80 != 0 {
+        let mut bytes = Vec::with_capacity(coordinate.len() + 1);
+        bytes.push(0);
+        bytes.extend_from_slice(coordinate);
+        bytes
+    } else {
+        coordinate.to_vec()
+    }
 }
 
 fn random_secret() -> p256::SecretKey {
@@ -270,6 +298,11 @@ pub fn server_finish(
     handshake: ServerHandshake,
     client_finish_message: &[u8],
 ) -> Result<SecureKeys> {
+    let message = decode_ukey2(client_finish_message)?;
+    if message.message_type != Some(consts::UKEY_CLIENT_FINISH) {
+        return Err(QuickShareError::handshake("expected a UKEY2 client finish"));
+    }
+
     let commitment = Sha512::digest(client_finish_message);
     if commitment.as_slice() != handshake.commitment {
         return Err(QuickShareError::handshake(
@@ -277,10 +310,6 @@ pub fn server_finish(
         ));
     }
 
-    let message = decode_ukey2(client_finish_message)?;
-    if message.message_type != Some(consts::UKEY_CLIENT_FINISH) {
-        return Err(QuickShareError::handshake("expected a UKEY2 client finish"));
-    }
     let finish =
         ukey2::Ukey2ClientFinished::decode(message.message_data.as_deref().unwrap_or_default())
             .map_err(|error| {
@@ -301,17 +330,39 @@ pub fn server_finish(
 }
 
 fn decode_ukey2(message: &[u8]) -> Result<ukey2::Ukey2Message> {
-    let message = ukey2::Ukey2Message::decode(message)
+    let decoded = ukey2::Ukey2Message::decode(message)
         .map_err(|error| QuickShareError::handshake(format!("invalid UKEY2 message: {error}")))?;
-    if message.message_type == Some(consts::UKEY_ALERT) {
-        let alert = ukey2::Ukey2Alert::decode(message.message_data.as_deref().unwrap_or_default())
-            .map_err(|error| QuickShareError::handshake(format!("invalid UKEY2 alert: {error}")))?;
-        return Err(QuickShareError::handshake(format!(
-            "the peer sent a UKEY2 alert ({:?})",
-            alert.r#type
-        )));
+    match decoded.message_type {
+        Some(consts::UKEY_ALERT) => Err(peer_alert(
+            decoded.message_data.as_deref().unwrap_or_default(),
+        )),
+        // Android answers an unacceptable public key with a bare Ukey2Alert
+        // frame instead of wrapping it in a Ukey2Message, so an unknown type
+        // is worth a second look before it is reported as a protocol error.
+        Some(message_type)
+            if !(consts::UKEY_CLIENT_INIT..=consts::UKEY_CLIENT_FINISH).contains(&message_type) =>
+        {
+            match ukey2::Ukey2Alert::decode(message) {
+                Ok(_) => Err(peer_alert(message)),
+                Err(_) => Err(QuickShareError::handshake(format!(
+                    "unknown UKEY2 message type {message_type}"
+                ))),
+            }
+        }
+        _ => Ok(decoded),
     }
-    Ok(message)
+}
+
+fn peer_alert(message: &[u8]) -> QuickShareError {
+    let detail = ukey2::Ukey2Alert::decode(message)
+        .map(|alert| match alert.error_message.as_deref() {
+            Some(text) if !text.is_empty() => {
+                format!("the peer sent a UKEY2 alert ({:?}): {text}", alert.r#type)
+            }
+            _ => format!("the peer sent a UKEY2 alert ({:?})", alert.r#type),
+        })
+        .unwrap_or_else(|_| "the peer sent an unreadable UKEY2 alert".to_owned());
+    QuickShareError::handshake(detail)
 }
 
 fn field_element(bytes: &[u8]) -> Result<p256::FieldBytes> {
@@ -569,6 +620,54 @@ mod tests {
             assert_eq!(pin.len(), 4, "{pin}");
             assert!(pin.chars().all(|c| c.is_ascii_digit()), "{pin}");
         }
+    }
+
+    #[test]
+    fn coordinates_are_encoded_as_non_negative_big_integers() {
+        use p256::elliptic_curve::sec1::ToEncodedPoint;
+
+        for _ in 0..64 {
+            let secret = random_secret();
+            let point = secret.public_key().to_encoded_point(false);
+            let encoded = public_key_message(&secret);
+            let key = securemessage::GenericPublicKey::decode(encoded.as_slice()).unwrap();
+            let coordinates = key.ec_p256_public_key.unwrap();
+            let x = coordinates.x.unwrap();
+            let y = coordinates.y.unwrap();
+
+            for coordinate in [&x, &y] {
+                assert!(!coordinate.is_empty());
+                assert!(coordinate.len() <= 33);
+                if coordinate.len() == 33 {
+                    // The sign byte Android's `BigInteger` needs.
+                    assert_eq!(coordinate[0], 0);
+                } else {
+                    assert!(
+                        coordinate[0] & 0x80 == 0,
+                        "a 32-byte coordinate is read as negative"
+                    );
+                }
+            }
+
+            // A peer rebuilds the point from the padded coordinate.
+            assert_eq!(
+                field_element(&x).unwrap().as_slice(),
+                point.x().unwrap().as_slice()
+            );
+            assert_eq!(
+                field_element(&y).unwrap().as_slice(),
+                point.y().unwrap().as_slice()
+            );
+        }
+    }
+
+    #[test]
+    fn a_padded_coordinate_round_trips() {
+        let coordinate = [0xABu8; 32];
+        let padded = coordinate_bytes(&coordinate);
+        assert_eq!(padded.len(), 33);
+        assert_eq!(padded[0], 0);
+        assert_eq!(field_element(&padded).unwrap().as_slice(), coordinate);
     }
 
     #[test]

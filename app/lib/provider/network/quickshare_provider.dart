@@ -23,6 +23,10 @@ import 'package:routerino/routerino.dart';
 
 final _logger = Logger('QuickShare');
 
+/// The port the Quick Share receiver listens on: the protocol's default, and
+/// the one users open in their firewall for the CLI.
+const quickSharePort = 53318;
+
 /// Runs the Google Quick Share (Nearby Share) stack next to the LocalSend
 /// server and discovery: it advertises this device over mDNS, browses for
 /// receivers and answers incoming transfers.
@@ -94,7 +98,7 @@ class QuickShareService extends Notifier<QuickShareState> {
       final stack = await rust.startQuickshare(
         alias: settings.alias,
         deviceType: _deviceTypeCode(settings.deviceType),
-        port: 0,
+        port: quickSharePort,
         saveDir: saveDir,
         advertise: true,
       );

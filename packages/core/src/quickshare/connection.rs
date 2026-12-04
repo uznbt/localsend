@@ -59,6 +59,34 @@ where
         .map_err(|error| QuickShareError::protocol(format!("invalid offline frame: {error}")))
 }
 
+/// Reads the plaintext connection response both sides send after the
+/// handshake and makes sure the peer accepted.
+async fn read_connection_response<S>(stream: &mut S) -> Result<()>
+where
+    S: AsyncRead + Unpin,
+{
+    let response = read_plain(stream).await?;
+    let v1 = response
+        .v1
+        .ok_or_else(|| QuickShareError::protocol("empty connection response"))?;
+    if v1.r#type != Some(consts::FRAME_CONNECTION_RESPONSE) {
+        return Err(QuickShareError::protocol(format!(
+            "expected a connection response, got {:?}",
+            v1.r#type
+        )));
+    }
+    let response = v1
+        .connection_response
+        .ok_or_else(|| QuickShareError::protocol("empty connection response"))?;
+    if response.response != Some(consts::RESPONSE_ACCEPT) {
+        return Err(QuickShareError::Rejected(format!(
+            "the peer answered {:?}",
+            response.response
+        )));
+    }
+    Ok(())
+}
+
 /// A random payload ID. Zero is avoided so it cannot be confused with an
 /// unset field.
 pub(crate) fn new_payload_id() -> i64 {
@@ -287,8 +315,8 @@ pub(crate) fn peer_from_request(
 }
 
 /// Runs the responder side of the handshake. The connection request has
-/// already been read; the server-init and the connection response are sent
-/// here.
+/// already been read; the server-init and the two connection responses are
+/// exchanged here.
 pub(crate) async fn accept_handshake<S>(
     stream: &mut S,
     request: &nearby::ConnectionRequestFrame,
@@ -304,6 +332,11 @@ where
     let client_finish_message = read_frame(stream).await?;
     let keys = server_finish(server, &client_finish_message)?;
 
+    // The initiator answers with its own connection response right after the
+    // handshake, still in plaintext, and only then do both sides switch to the
+    // encrypted channel. Reading it here keeps the response from being taken
+    // for a SecureMessage.
+    read_connection_response(stream).await?;
     let peer = peer_from_request(request, None)?;
     write_plain(stream, &connection_response(true, os_type)).await?;
 
@@ -353,25 +386,10 @@ where
     let (client_finish_message, keys) = client_finish(handshake, &server_init_message)?;
     write_frame(stream, &client_finish_message).await?;
 
-    let response = read_plain(stream).await?;
-    let v1 = response
-        .v1
-        .ok_or_else(|| QuickShareError::protocol("empty connection response"))?;
-    if v1.r#type != Some(consts::FRAME_CONNECTION_RESPONSE) {
-        return Err(QuickShareError::protocol(format!(
-            "expected a connection response, got {:?}",
-            v1.r#type
-        )));
-    }
-    let response = v1
-        .connection_response
-        .ok_or_else(|| QuickShareError::protocol("empty connection response"))?;
-    if response.response != Some(consts::RESPONSE_ACCEPT) {
-        return Err(QuickShareError::Rejected(format!(
-            "the peer answered {:?}",
-            response.response
-        )));
-    }
+    // The initiator sends its own connection response before the responder
+    // answers; the pair completes the plaintext part of the connection.
+    write_plain(stream, &connection_response(true, consts::OS_LINUX)).await?;
+    read_connection_response(stream).await?;
 
     Ok(HandshakeOutcome {
         peer: PeerInfo {

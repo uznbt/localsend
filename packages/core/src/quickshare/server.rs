@@ -175,6 +175,9 @@ async fn bind_listener(port: u16) -> std::io::Result<TcpListener> {
     let dual_stack = || -> std::io::Result<TcpListener> {
         let socket = Socket::new(Domain::IPV6, Type::STREAM, Some(Protocol::TCP))?;
         socket.set_only_v6(false)?;
+        // Connections of a previous run can linger in FIN-WAIT/TIME-WAIT on
+        // the same port; without this a restart fails with "address in use".
+        socket.set_reuse_address(true)?;
         socket.set_nonblocking(true)?;
         socket.bind(&std::net::SocketAddr::from((std::net::Ipv6Addr::UNSPECIFIED, port)).into())?;
         socket.listen(1024)?;
@@ -183,7 +186,15 @@ async fn bind_listener(port: u16) -> std::io::Result<TcpListener> {
     if let Ok(listener) = dual_stack() {
         return Ok(listener);
     }
-    TcpListener::bind(("0.0.0.0", port)).await
+    let ipv4 = || -> std::io::Result<TcpListener> {
+        let socket = Socket::new(Domain::IPV4, Type::STREAM, Some(Protocol::TCP))?;
+        socket.set_reuse_address(true)?;
+        socket.set_nonblocking(true)?;
+        socket.bind(&std::net::SocketAddr::from((std::net::Ipv4Addr::UNSPECIFIED, port)).into())?;
+        socket.listen(1024)?;
+        TcpListener::from_std(socket.into())
+    };
+    ipv4()
 }
 
 async fn accept_loop(listener: TcpListener, state: Arc<ServerState>, cancel: CancellationToken) {
@@ -350,6 +361,9 @@ struct Session<'a> {
     buffers: HashMap<i64, Vec<u8>>,
     /// Open files of a FILE payload.
     files: HashMap<i64, OpenFile>,
+    /// Payloads of the accepted transfer that have not finished yet, so the
+    /// connection can be closed once the last one is complete.
+    pending: usize,
     accepted: bool,
     finished: bool,
 }
@@ -365,6 +379,7 @@ impl<'a> Session<'a> {
             text_payloads: HashMap::new(),
             buffers: HashMap::new(),
             files: HashMap::new(),
+            pending: 0,
             accepted: false,
             finished: false,
         }
@@ -381,7 +396,7 @@ impl<'a> Session<'a> {
         };
         match header.r#type {
             Some(consts::PAYLOAD_BYTES) => self.handle_bytes(writer, payload_id, chunk).await,
-            Some(consts::PAYLOAD_FILE) => self.handle_file(payload_id, chunk).await,
+            Some(consts::PAYLOAD_FILE) => self.handle_file(writer, payload_id, chunk).await,
             Some(other) => {
                 tracing::debug!("Ignoring payload type {other}");
                 Ok(())
@@ -417,6 +432,7 @@ impl<'a> Session<'a> {
                     file,
                 })
                 .await;
+            self.complete_payload(writer).await?;
             return Ok(());
         }
 
@@ -547,6 +563,7 @@ impl<'a> Session<'a> {
                     );
                 }
                 self.accepted = true;
+                self.pending = self.announced.len() + self.text_payloads.len();
                 let response = wrap_setup(sharing::V1Frame {
                     r#type: Some(consts::SHARE_RESPONSE),
                     connection_response: Some(sharing::ConnectionResponseFrame {
@@ -578,7 +595,12 @@ impl<'a> Session<'a> {
         Ok(())
     }
 
-    async fn handle_file(&mut self, payload_id: i64, chunk: nearby::PayloadChunk) -> Result<()> {
+    async fn handle_file(
+        &mut self,
+        writer: &mut SecureWriter<OwnedWriteHalf>,
+        payload_id: i64,
+        chunk: nearby::PayloadChunk,
+    ) -> Result<()> {
         if !self.accepted {
             return Err(QuickShareError::protocol(
                 "the peer sent a file before the transfer was accepted",
@@ -631,6 +653,24 @@ impl<'a> Session<'a> {
                     },
                 })
                 .await;
+            self.complete_payload(writer).await?;
+        }
+        Ok(())
+    }
+
+    /// Counts a finished payload and closes the connection once the last one
+    /// arrived: the sender waits for the disconnection frame before it shows
+    /// the transfer as done.
+    async fn complete_payload(&mut self, writer: &mut SecureWriter<OwnedWriteHalf>) -> Result<()> {
+        if !self.accepted {
+            return Ok(());
+        }
+        self.pending = self.pending.saturating_sub(1);
+        if self.pending == 0 {
+            // The peer may already have closed a local transfer, so the
+            // goodbye is best effort: the data itself is complete.
+            let _ = writer.send(&disconnection()).await;
+            self.finished = true;
         }
         Ok(())
     }
