@@ -2,6 +2,7 @@ mod devices;
 mod discovery;
 mod headless;
 mod keys;
+mod quickshare;
 mod receive;
 mod sending;
 mod status;
@@ -85,6 +86,32 @@ pub enum AppEvent {
 }
 
 pub async fn run(args: Args) -> anyhow::Result<()> {
+    if let Some(Command::QuickShare { command }) = &args.command {
+        return match command {
+            crate::QuickShareCommand::Receive {
+                port,
+                device_type,
+                yes,
+            } => quickshare::receive(&args, *port, *device_type, *yes).await,
+            crate::QuickShareCommand::Send {
+                to,
+                address,
+                text,
+                paths,
+                ..
+            } => {
+                quickshare::send(
+                    &args,
+                    to.clone(),
+                    address.clone(),
+                    text.clone(),
+                    paths.clone(),
+                )
+                .await
+            }
+        };
+    }
+
     let (payload, target) = match &args.command {
         Some(Command::Send { to, text, paths }) => {
             let payload = match text {
@@ -97,6 +124,8 @@ pub async fn run(args: Args) -> anyhow::Result<()> {
             )
         }
         None => (Payload::Files(Vec::new()), None),
+        // Handled before the payload is built.
+        Some(Command::QuickShare { .. }) => unreachable!("handled above"),
     };
     if let Payload::Files(paths) = &payload {
         for path in paths {

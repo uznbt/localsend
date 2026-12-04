@@ -9,7 +9,7 @@ mod storage;
 mod ui;
 mod util;
 
-use clap::{Parser, Subcommand};
+use clap::{Parser, Subcommand, ValueEnum};
 use std::path::PathBuf;
 
 #[derive(Subcommand)]
@@ -28,6 +28,62 @@ pub enum Command {
         #[arg(value_name = "PATH", required_unless_present = "text", num_args = 1..)]
         paths: Vec<PathBuf>,
     },
+
+    /// Send and receive with Google Quick Share (Nearby Share) on the LAN
+    #[command(name = "quickshare")]
+    QuickShare {
+        #[command(subcommand)]
+        command: QuickShareCommand,
+    },
+}
+
+#[derive(Subcommand)]
+pub enum QuickShareCommand {
+    /// Receive files and text from Quick Share senders
+    Receive {
+        /// TCP port of the receiver
+        #[arg(long, default_value_t = 53318)]
+        port: u16,
+
+        /// Device type announced over mDNS
+        #[arg(long, value_enum, default_value_t = DeviceType::Laptop)]
+        device_type: DeviceType,
+
+        /// Accept every transfer without asking
+        #[arg(long)]
+        yes: bool,
+    },
+
+    /// Send files, a directory or a text message to a Quick Share device
+    Send {
+        /// Receiver alias, endpoint ID or IP address, as discovered over mDNS
+        #[arg(long, value_name = "TARGET")]
+        to: Option<String>,
+
+        /// Connect directly to this address instead of using mDNS
+        #[arg(long, value_name = "IP:PORT")]
+        address: Option<String>,
+
+        /// Send this text instead of files; `-` reads it from stdin
+        #[arg(long, value_name = "TEXT", conflicts_with = "paths")]
+        text: Option<String>,
+
+        /// Device type this sender claims
+        #[arg(long, value_enum, default_value_t = DeviceType::Laptop)]
+        device_type: DeviceType,
+
+        /// Files or directories to send (directories are collected recursively)
+        #[arg(value_name = "PATH", required_unless_present = "text", num_args = 1..)]
+        paths: Vec<PathBuf>,
+    },
+}
+
+/// The device type a Quick Share endpoint announces.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, ValueEnum)]
+pub enum DeviceType {
+    Phone,
+    Tablet,
+    Laptop,
 }
 
 /// LocalSend CLI
@@ -158,6 +214,59 @@ mod tests {
     #[test]
     fn requires_a_destination_for_text() {
         assert!(Args::try_parse_from(["localsend-cli", "send", "--text", "hello"]).is_err());
+    }
+
+    #[test]
+    fn accepts_quickshare_receive() {
+        let args =
+            Args::try_parse_from(["localsend-cli", "quickshare", "receive", "--yes"]).unwrap();
+
+        let Some(Command::QuickShare { command }) = args.command else {
+            panic!("expected the quickshare command");
+        };
+        assert!(matches!(
+            command,
+            crate::QuickShareCommand::Receive {
+                port: 53318,
+                device_type: crate::DeviceType::Laptop,
+                yes: true
+            }
+        ));
+    }
+
+    #[test]
+    fn accepts_quickshare_send_by_alias_and_address() {
+        let args = Args::try_parse_from([
+            "localsend-cli",
+            "quickshare",
+            "send",
+            "--to",
+            "Pixel",
+            "--address",
+            "192.168.1.5:53318",
+            "one.txt",
+        ])
+        .unwrap();
+
+        let Some(Command::QuickShare { command }) = args.command else {
+            panic!("expected the quickshare command");
+        };
+        let crate::QuickShareCommand::Send {
+            to, address, paths, ..
+        } = command
+        else {
+            panic!("expected the send subcommand");
+        };
+        assert_eq!(to.as_deref(), Some("Pixel"));
+        assert_eq!(address.as_deref(), Some("192.168.1.5:53318"));
+        assert_eq!(paths, vec![PathBuf::from("one.txt")]);
+    }
+
+    #[test]
+    fn quickshare_send_requires_paths_or_text() {
+        assert!(
+            Args::try_parse_from(["localsend-cli", "quickshare", "send", "--to", "Pixel"]).is_err()
+        );
     }
 
     #[test]

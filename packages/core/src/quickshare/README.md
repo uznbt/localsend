@@ -1,0 +1,79 @@
+# Quick Share (Nearby Share) LAN transport
+
+Google Quick Share is a separate protocol from LocalSend v2. Devices that run
+it — Android, Windows, ChromeOS — do not answer LocalSend's multicast or HTTP
+requests, so supporting them needs a second discovery and transport stack. This
+module is that stack, self-contained behind the `quickshare` Cargo feature.
+
+```bash
+cargo test  -p localsend --features quickshare quickshare
+cargo clippy -p localsend --features quickshare
+```
+
+## What it does
+
+| Piece | Implementation |
+|-------|----------------|
+| Discovery | mDNS `_FC9F5ED42C8A._tcp`, endpoint info in the `n` TXT record (`endpoint.rs`, `discovery.rs`) |
+| Connection | Plain TCP, 4-byte big-endian framing, 5 MiB frame cap (`frame.rs`) |
+| Handshake | UKEY2: P-256 ECDH, SHA-512 commitment, HKDF-SHA256 (`crypto.rs`) |
+| Encryption | `SecureMessage`: AES-256-CBC + HMAC-SHA256, per-direction sequence numbers (`crypto.rs`) |
+| Transfer | Nearby Connections `PayloadTransferFrame`s, 512 KiB chunks (`connection.rs`) |
+| Sharing layer | `PairedKeyEncryption`/`PairedKeyResult`, `Introduction`, `ConnectionResponse`, files and text (`server.rs`, `client.rs`) |
+| User consent | `ServerEvent::Introduction` carries a oneshot the application answers; 120 s timeout rejects |
+
+The pair shows the same 4-digit PIN on both screens, derived from the UKEY2
+authentication key, and the receiver confirms the transfer.
+
+```rust
+let (event_tx, mut event_rx) = tokio::sync::mpsc::channel(16);
+let server = QuickShareServer::start(ServerConfig {
+    alias: "Laptop".into(),
+    device_type: consts::DEVICE_LAPTOP,
+    port: 0,
+    save_dir: "/tmp/incoming".into(),
+    event_tx,
+})
+.await?;
+
+while let Some(ServerEvent::Introduction { respond, .. }) = event_rx.recv().await {
+    respond.send(Decision::Accept)?;
+}
+```
+
+The CLI exposes both sides for interoperability testing:
+
+```bash
+# Receiver; prints the PIN and asks before accepting
+localsend-cli quickshare receive --port 53318
+
+# Sender, by mDNS alias or directly
+localsend-cli quickshare send --to "Pixel" ./photo.jpg
+localsend-cli quickshare send --address 192.168.1.20:53318 ./photo.jpg
+localsend-cli quickshare send --to "Pixel" --text "hello"
+```
+
+## Deliberate limits
+
+- **No pairing.** The paired-key exchange always answers `UNABLE`, so every
+  transfer needs the receiver's confirmation. Phone-number pairing, QR-code
+  handshakes and the certificate-based pairing of the Windows build are not
+  implemented.
+- **Wi-Fi LAN only.** No BLE/Bluetooth discovery, Wi-Fi Aware, Wi-Fi Direct,
+  hotspot or WebRTC. Android only advertises over mDNS while the Quick Share
+  sheet is open, which is enough for the LAN path.
+- **No bandwidth upgrade.** Files stay on the initial TCP connection.
+- **Text is written to disk.** Received text content is saved as a `.txt` file
+  instead of being opened or placed in the clipboard; text received from a
+  phone is otherwise indistinguishable from a file payload.
+- **Streams and app payloads** (`stream_metadata`, `app_metadata`, Wi-Fi
+  credentials) are parsed but not acted on.
+
+## Provenance
+
+The wire format is implemented from the canonical protos of
+[`google/nearby`](https://github.com/google/nearby) and
+[`google/ukey2`](https://github.com/google/ukey2) (Apache-2.0), with the
+sequence of frames cross-checked against
+[NearDrop](https://github.com/grishka/NearDrop) (Unlicense). No GPL or
+unlicensed implementation was copied.
