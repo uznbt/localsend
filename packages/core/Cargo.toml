@@ -59,8 +59,13 @@ libc = "0.2"
 name = "stress_send"
 required-features = ["http"]
 
+[[example]]
+name = "awdl_probe"
+required-features = ["airdrop"]
+
 [features]
 default = []
+airdrop = []
 crypto = ["ed25519-dalek", "rcgen", "rsa", "sha2", "tokio-util"]
 discovery = ["http", "multicast"]
 http = ["crypto", "form_urlencoded", "http-body-util", "hyper", "hyper-util", "if-addrs", "pem", "percent-encoding", "reqwest", "rustls", "socket2", "time", "tokio-rustls", "tokio-util", "x509-parser"]
@@ -68,4 +73,4 @@ multicast = ["if-addrs", "socket2", "tokio-util"]
 quickshare = ["aes", "cbc", "hkdf", "hmac", "mdns-sd", "p256", "prost", "sha2", "socket2", "tokio-util"]
 webrtc-signaling = ["tokio-tungstenite"]
 webrtc = ["crypto", "flate2", "dep:webrtc", "webrtc-signaling", "x509-parser"]
-full = ["crypto", "discovery", "http", "multicast", "quickshare", "webrtc"]
+full = ["airdrop", "crypto", "discovery", "http", "multicast", "quickshare", "webrtc"]

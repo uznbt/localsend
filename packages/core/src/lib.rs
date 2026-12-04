@@ -1,3 +1,5 @@
+#[cfg(feature = "airdrop")]
+pub mod airdrop;
 #[cfg(feature = "crypto")]
 pub mod crypto;
 #[cfg(feature = "discovery")]
