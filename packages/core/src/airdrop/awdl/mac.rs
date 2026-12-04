@@ -2,6 +2,7 @@
 
 use crate::airdrop::error::{AirdropError, Result};
 use std::fmt;
+use std::net::Ipv6Addr;
 use std::str::FromStr;
 
 pub const BROADCAST: MacAddr = MacAddr([0xff; 6]);
@@ -34,6 +35,43 @@ impl MacAddr {
 
     pub fn octets(self) -> [u8; 6] {
         self.0
+    }
+
+    /// The IPv6 link-local address EUI-64 derives from this address.
+    ///
+    /// AWDL carries IPv6, and peers address each other by the link-local
+    /// address derived from their AWDL address, so this is the identity the
+    /// data path hands to the kernel.
+    pub fn link_local(self) -> Ipv6Addr {
+        let mut mac = self.0;
+        mac[0] ^= 0x02;
+        let mut address = [0u8; 16];
+        address[0] = 0xfe;
+        address[1] = 0x80;
+        address[8..11].copy_from_slice(&mac[..3]);
+        address[11] = 0xff;
+        address[12] = 0xfe;
+        address[13..].copy_from_slice(&mac[3..]);
+        Ipv6Addr::from(address)
+    }
+
+    /// Recovers an AWDL address from an EUI-64 link-local address.
+    ///
+    /// Returns `None` for addresses that do not have the `fe80::/64` prefix or
+    /// the `ff:fe` marker of EUI-64, such as stable-privacy addresses.
+    pub fn from_link_local(address: Ipv6Addr) -> Option<Self> {
+        let octets = address.octets();
+        if octets[..8] != [0xfe, 0x80, 0, 0, 0, 0, 0, 0] || octets[11..13] != [0xff, 0xfe] {
+            return None;
+        }
+        Some(Self([
+            octets[8] ^ 0x02,
+            octets[9],
+            octets[10],
+            octets[13],
+            octets[14],
+            octets[15],
+        ]))
     }
 }
 
@@ -98,5 +136,32 @@ mod tests {
             assert!(!addr.is_multicast());
             assert!(addr.is_locally_administered());
         }
+    }
+
+    #[test]
+    fn link_local_uses_eui_64() {
+        let addr = MacAddr([0x12, 0xd4, 0x74, 0x81, 0x2d, 0xf6]);
+        assert_eq!(addr.link_local().to_string(), "fe80::10d4:74ff:fe81:2df6");
+        assert_eq!(MacAddr::from_link_local(addr.link_local()), Some(addr));
+    }
+
+    #[test]
+    fn link_local_round_trips_random_addresses() {
+        for _ in 0..64 {
+            let addr = MacAddr::random_local();
+            assert_eq!(MacAddr::from_link_local(addr.link_local()), Some(addr));
+        }
+    }
+
+    #[test]
+    fn non_eui_64_addresses_are_rejected() {
+        assert_eq!(
+            MacAddr::from_link_local("fe80::1".parse::<Ipv6Addr>().unwrap()),
+            None
+        );
+        assert_eq!(
+            MacAddr::from_link_local("2001:db8::10d4:74ff:fe81:2df6".parse().unwrap()),
+            None
+        );
     }
 }

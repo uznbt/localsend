@@ -63,6 +63,10 @@ required-features = ["http"]
 name = "awdl_probe"
 required-features = ["airdrop"]
 
+[[example]]
+name = "awdl_tun"
+required-features = ["airdrop"]
+
 [features]
 default = []
 airdrop = []

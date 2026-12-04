@@ -28,9 +28,8 @@ cargo clippy -p localsend --features airdrop
 | Master election and sync/EAW clock | done, unit tested |
 | Monitor-mode transport (`AF_PACKET`) | done, needs `CAP_NET_RAW` |
 | Channel control via nl80211 | done, needs `CAP_NET_ADMIN`; the hopping scheduler is not written yet |
-| Interface address = AWDL address | not yet; the probe uses the card's own address |
+| TUN device (`awdl0`), EUI-64 addresses, IPv6 framing | done, needs `CAP_NET_ADMIN`; the runtime loop is not wired yet |
 | mDNS `_airdrop._tcp`, `/Discover`, `/Ask`, `/Upload`, CPIO | not yet |
-| TUN device (`awdl0`) and IP over AWDL | not yet |
 
 Hardware probe (validated on an Intel 8265 with `iwlwifi`):
 
@@ -67,6 +66,20 @@ sudo nmcli connection up <connection name>
 
 That run echoed 5/5 control frames and 10/10 AWDL frames, and decoded all
 seven TLVs of the synchronisation frame.
+
+The data path example creates `awdl0`, assigns the link-local address EUI-64
+derives from the AWDL address, and moves packets between the kernel and the
+monitor interface:
+
+```bash
+sudo awdl_tun --interface awdl0 --monitor wlan0 --channel 149
+# in another shell, generate IPv6 traffic:
+ping -6 -I awdl0 fe80::1234
+```
+
+With `--peer` left at its default (the monitor's own address) the card echoes
+the injected frames, so the unwrap path runs too. The last run moved 38 kernel
+packets (mDNS, MLD and neighbour solicitations) out and got all 38 back.
 
 ## Wire format
 
