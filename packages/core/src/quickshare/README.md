@@ -43,10 +43,10 @@ while let Some(ServerEvent::Introduction { respond, .. }) = event_rx.recv().awai
 
 ## Android interoperability notes
 
-Three details of the wire format cannot be guessed from the protos alone but
-are required to talk to a stock Android sender. All of them were found by
+These details of the wire format cannot be guessed from the protos alone but
+are required to talk to a stock Android peer. All of them were found by
 capturing the failure (`Ukey2Alert`, then a frame that would not decode) and
-confirming the behaviour against NearDrop and the UKEY2 sources:
+confirming the behaviour against NearDrop, Bada and the UKEY2 sources:
 
 - **P-256 coordinates are signed BigInteger encodings.** `BigInteger.toByteArray()`
   drops leading zeros and prepends `0x00` when the high bit is set, so a
@@ -60,6 +60,27 @@ confirming the behaviour against NearDrop and the UKEY2 sources:
 - **The responder closes the transfer.** After the last payload chunk the
   receiver sends an encrypted `Disconnection` frame. Without it the sender
   stays on "sending" at 100% forever.
+- **Attachment IDs must be set.** `FileMetadata.id` and `TextMetadata.id` are
+  the receiver's bookkeeping keys. Leaving them at the proto default (0) makes
+  Android accept the bytes and then fail the transfer at 100%, because it
+  cannot map the arrival back to the announced attachment. They are set to the
+  same non-zero value as `payload_id`.
+- **`IntroductionFrame.use_case` must be `NEARBY_SHARE`.** Android uses it to
+  route the transfer through the normal Quick Share receive path.
+- **The sender's teardown depends on the receiver's safe-to-disconnect
+  version.** A receiver that advertises version 1 is sent a
+  `Disconnection{request_safe_to_disconnect=true}` and the sender then waits
+  for the receiver's ack (or its own close) instead of dropping the socket
+  under the finalize step; a receiver that closes without confirming is
+  reported as a failure, because that is exactly what "100% then failed" looks
+  like from the other side. A version-0 receiver must be allowed to close
+  first, because it treats a sender-initiated disconnect as a failed transfer.
+  The sender also advertises version 1, answers the receiver's requests, and
+  fills `multiplex_socket_bitmask=0` — some OEM receivers check both fields
+  before they accept the connection.
+- **FILE payload headers carry the file name.** Android names the spooled file
+  from `PayloadHeader.file_name`; the introduction name alone is not enough
+  for every receiver.
 - **ALERT frames may be bare.** Android sends a `Ukey2Alert` body as the frame
   itself instead of wrapping it in a `Ukey2Message`, so an unknown message type
   is parsed as an alert before it is reported as a protocol error.

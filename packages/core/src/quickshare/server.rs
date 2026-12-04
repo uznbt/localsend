@@ -3,8 +3,8 @@
 //! and writes the incoming payloads to disk.
 
 use crate::quickshare::connection::{
-    accept_handshake, disconnection, keep_alive_ack, paired_key_encryption, paired_key_result,
-    read_plain, send_setup_frame, wrap_setup, PeerInfo,
+    accept_handshake, disconnection, disconnection_ack, keep_alive_ack, paired_key_encryption,
+    paired_key_result, read_plain, send_setup_frame, wrap_setup, PeerInfo,
 };
 use crate::quickshare::crypto::{SecureReader, SecureWriter};
 use crate::quickshare::endpoint::os_type_for_device;
@@ -324,7 +324,21 @@ async fn serve_inner(
                     writer.send(&keep_alive_ack()).await?;
                 }
             }
-            Some(consts::FRAME_DISCONNECTION) => break,
+            Some(consts::FRAME_DISCONNECTION) => {
+                let (request, ack) = v1
+                    .disconnection
+                    .map(|disconnection| {
+                        (
+                            disconnection.request_safe_to_disconnect.unwrap_or(false),
+                            disconnection.ack_safe_to_disconnect.unwrap_or(false),
+                        )
+                    })
+                    .unwrap_or((false, false));
+                if request && !ack {
+                    let _ = writer.send(&disconnection_ack()).await;
+                }
+                break;
+            }
             Some(consts::FRAME_PAYLOAD_TRANSFER) => {
                 let Some(transfer) = v1.payload_transfer else {
                     continue;

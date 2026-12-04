@@ -5,7 +5,7 @@ use crate::quickshare::crypto::{
     client_finish, client_init, client_init_message, server_finish, server_init, SecureKeys,
     SecureWriter,
 };
-use crate::quickshare::endpoint::EndpointInfo;
+use crate::quickshare::endpoint::{os_type_for_device, EndpointInfo};
 use crate::quickshare::error::{QuickShareError, Result};
 use crate::quickshare::frame::{read_frame, write_frame};
 use crate::quickshare::proto::{consts, nearby, sharing};
@@ -26,6 +26,11 @@ pub struct PeerInfo {
 pub struct HandshakeOutcome {
     pub peer: PeerInfo,
     pub keys: SecureKeys,
+    /// The peer's `safe_to_disconnect_version` (0 when it did not advertise
+    /// the handshake). A version of 0 means the peer must be allowed to close
+    /// the connection itself after the last payload; sending it a
+    /// `Disconnection` first makes it treat the completed transfer as failed.
+    pub peer_safe_to_disconnect: i32,
 }
 
 #[cfg(test)]
@@ -60,8 +65,9 @@ where
 }
 
 /// Reads the plaintext connection response both sides send after the
-/// handshake and makes sure the peer accepted.
-async fn read_connection_response<S>(stream: &mut S) -> Result<()>
+/// handshake, makes sure the peer accepted and returns the peer's
+/// `safe_to_disconnect_version`.
+async fn read_connection_response<S>(stream: &mut S) -> Result<i32>
 where
     S: AsyncRead + Unpin,
 {
@@ -84,7 +90,7 @@ where
             response.response
         )));
     }
-    Ok(())
+    Ok(response.safe_to_disconnect_version.unwrap_or_default())
 }
 
 /// A random payload ID. Zero is avoided so it cannot be confused with an
@@ -237,6 +243,17 @@ pub(crate) fn paired_key_result() -> sharing::Frame {
     })
 }
 
+pub(crate) fn keep_alive() -> nearby::OfflineFrame {
+    wrap(nearby::V1Frame {
+        r#type: Some(consts::FRAME_KEEP_ALIVE),
+        keep_alive: Some(nearby::KeepAliveFrame {
+            ack: Some(false),
+            seq_num: None,
+        }),
+        ..Default::default()
+    })
+}
+
 pub(crate) fn keep_alive_ack() -> nearby::OfflineFrame {
     wrap(nearby::V1Frame {
         r#type: Some(consts::FRAME_KEEP_ALIVE),
@@ -248,15 +265,36 @@ pub(crate) fn keep_alive_ack() -> nearby::OfflineFrame {
     })
 }
 
-pub(crate) fn disconnection() -> nearby::OfflineFrame {
+/// The version of the safe-to-disconnect handshake this implementation
+/// advertises. A receiver that sees this value drains its payload pipeline
+/// before acknowledging, so the sender can wait for the ack instead of
+/// closing the socket under it.
+pub(crate) const SAFE_TO_DISCONNECT_VERSION: i32 = 1;
+
+fn disconnection_frame(request: bool, ack: bool) -> nearby::OfflineFrame {
     wrap(nearby::V1Frame {
         r#type: Some(consts::FRAME_DISCONNECTION),
         disconnection: Some(nearby::DisconnectionFrame {
-            request_safe_to_disconnect: None,
-            ack_safe_to_disconnect: None,
+            request_safe_to_disconnect: Some(request),
+            ack_safe_to_disconnect: Some(ack),
         }),
         ..Default::default()
     })
+}
+
+/// A plain goodbye, used where safe-to-disconnect is not negotiated.
+pub(crate) fn disconnection() -> nearby::OfflineFrame {
+    disconnection_frame(false, false)
+}
+
+/// Asks the peer to finish writing in-flight payloads and acknowledge.
+pub(crate) fn disconnection_request() -> nearby::OfflineFrame {
+    disconnection_frame(true, false)
+}
+
+/// Answers a [`disconnection_request`] after the payload pipeline is drained.
+pub(crate) fn disconnection_ack() -> nearby::OfflineFrame {
+    disconnection_frame(true, true)
 }
 
 pub(crate) fn connection_response(accepted: bool, os_type: i32) -> nearby::OfflineFrame {
@@ -273,6 +311,11 @@ pub(crate) fn connection_response(accepted: bool, os_type: i32) -> nearby::Offli
             os_info: Some(nearby::OsInfo {
                 r#type: Some(os_type),
             }),
+            // Stock receivers validate these fields even for a LAN-only
+            // connection. A missing bitmask and version are silently treated
+            // as "this peer cannot disconnect safely" by some OEM builds.
+            multiplex_socket_bitmask: Some(0),
+            safe_to_disconnect_version: Some(SAFE_TO_DISCONNECT_VERSION),
             keep_alive_timeout_millis: Some(30_000),
         }),
         ..Default::default()
@@ -336,11 +379,15 @@ where
     // handshake, still in plaintext, and only then do both sides switch to the
     // encrypted channel. Reading it here keeps the response from being taken
     // for a SecureMessage.
-    read_connection_response(stream).await?;
+    let peer_safe_to_disconnect = read_connection_response(stream).await?;
     let peer = peer_from_request(request, None)?;
     write_plain(stream, &connection_response(true, os_type)).await?;
 
-    Ok(HandshakeOutcome { peer, keys })
+    Ok(HandshakeOutcome {
+        peer,
+        keys,
+        peer_safe_to_disconnect,
+    })
 }
 
 /// Runs the initiator side of the handshake: sends the connection request,
@@ -388,8 +435,12 @@ where
 
     // The initiator sends its own connection response before the responder
     // answers; the pair completes the plaintext part of the connection.
-    write_plain(stream, &connection_response(true, consts::OS_LINUX)).await?;
-    read_connection_response(stream).await?;
+    write_plain(
+        stream,
+        &connection_response(true, os_type_for_device(device_type)),
+    )
+    .await?;
+    let peer_safe_to_disconnect = read_connection_response(stream).await?;
 
     Ok(HandshakeOutcome {
         peer: PeerInfo {
@@ -399,6 +450,7 @@ where
             address,
         },
         keys,
+        peer_safe_to_disconnect,
     })
 }
 
@@ -431,5 +483,40 @@ mod tests {
         assert_eq!(client.keys.auth_key, server.keys.auth_key);
         assert_eq!(server.peer.name, "Laptop");
         assert_eq!(server.peer.device_type, consts::DEVICE_LAPTOP);
+        // The handshake must carry the safe-to-disconnect version in both
+        // directions: a missing value reads as 0, which makes the sender wait
+        // for the receiver to close and hides a failed finalize.
+        assert_eq!(client.peer_safe_to_disconnect, SAFE_TO_DISCONNECT_VERSION);
+        assert_eq!(server.peer_safe_to_disconnect, SAFE_TO_DISCONNECT_VERSION);
+    }
+
+    #[test]
+    fn disconnection_frames_carry_the_request_and_ack() {
+        let request = disconnection_request().v1.unwrap().disconnection.unwrap();
+        assert_eq!(request.request_safe_to_disconnect, Some(true));
+        assert_eq!(request.ack_safe_to_disconnect, Some(false));
+
+        let ack = disconnection_ack().v1.unwrap().disconnection.unwrap();
+        assert_eq!(ack.request_safe_to_disconnect, Some(true));
+        assert_eq!(ack.ack_safe_to_disconnect, Some(true));
+
+        let plain = disconnection().v1.unwrap().disconnection.unwrap();
+        assert_eq!(plain.request_safe_to_disconnect, Some(false));
+        assert_eq!(plain.ack_safe_to_disconnect, Some(false));
+    }
+
+    #[test]
+    fn connection_response_advertises_the_fields_oem_receivers_check() {
+        let response = connection_response(true, consts::OS_LINUX)
+            .v1
+            .unwrap()
+            .connection_response
+            .unwrap();
+        assert_eq!(response.response, Some(consts::RESPONSE_ACCEPT));
+        assert_eq!(response.multiplex_socket_bitmask, Some(0));
+        assert_eq!(
+            response.safe_to_disconnect_version,
+            Some(SAFE_TO_DISCONNECT_VERSION)
+        );
     }
 }

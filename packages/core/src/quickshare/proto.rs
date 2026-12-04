@@ -51,6 +51,9 @@ pub mod consts {
     pub const SHARE_PAIRED_KEY_RESULT: i32 = 4;
     pub const SHARE_CANCEL: i32 = 6;
 
+    // sharing.nearby IntroductionFrame.SharingUseCase
+    pub const SHARE_USE_CASE_NEARBY_SHARE: i32 = 1;
+
     // sharing.nearby ConnectionResponseFrame.Status
     pub const SHARE_STATUS_ACCEPT: i32 = 1;
     pub const SHARE_STATUS_REJECT: i32 = 2;
@@ -145,6 +148,13 @@ pub mod nearby {
         pub response: Option<i32>,
         #[prost(message, optional, tag = "4")]
         pub os_info: Option<OsInfo>,
+        /// Declares that no medium supports multiplexing. Stock receivers
+        /// expect the field to be present even when the value is zero.
+        #[prost(int32, optional, tag = "5")]
+        pub multiplex_socket_bitmask: Option<i32>,
+        /// 0 disables the safe-to-disconnect handshake, 1 enables it.
+        #[prost(int32, optional, tag = "7")]
+        pub safe_to_disconnect_version: Option<i32>,
         #[prost(int32, optional, tag = "9")]
         pub keep_alive_timeout_millis: Option<i32>,
     }

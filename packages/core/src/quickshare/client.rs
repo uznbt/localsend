@@ -2,8 +2,9 @@
 //! payloads and stream them.
 
 use crate::quickshare::connection::{
-    connect_handshake, disconnection, keep_alive_ack, new_payload_id, paired_key_encryption,
-    paired_key_result, payload_frame, send_bytes_with_id, send_setup_frame, wrap_setup, PeerInfo,
+    connect_handshake, disconnection, disconnection_ack, disconnection_request, keep_alive,
+    keep_alive_ack, new_payload_id, paired_key_encryption, paired_key_result, payload_frame,
+    send_bytes_with_id, send_setup_frame, wrap_setup, PeerInfo,
 };
 use crate::quickshare::crypto::{SecureReader, SecureWriter};
 use crate::quickshare::endpoint::{EndpointId, QuickShareDevice};
@@ -74,6 +75,18 @@ enum Incoming {
     Setup(Box<sharing::Frame>),
     Disconnected,
     Failed(String),
+}
+
+/// Aborts the reader and keep-alive tasks when the send path returns, so an
+/// early error cannot leave a task holding the writer forever.
+struct Tasks(Vec<tokio::task::JoinHandle<()>>);
+
+impl Drop for Tasks {
+    fn drop(&mut self) {
+        for task in &self.0 {
+            task.abort();
+        }
+    }
 }
 
 struct Outgoing {
@@ -154,11 +167,16 @@ async fn send_inner(
     .await;
     tracing::info!("Quick Share handshake with {} done; PIN {pin}", device.name);
 
+    let peer_safe_to_disconnect = outcome.peer_safe_to_disconnect >= 1;
     let (read_half, write_half) = stream.into_split();
     let reader = SecureReader::new(read_half, &outcome.keys);
     let writer = Arc::new(Mutex::new(SecureWriter::new(write_half, &outcome.keys)));
     let (incoming_tx, mut incoming_rx) = mpsc::channel(16);
     let reader_task = tokio::spawn(read_loop(reader, writer.clone(), incoming_tx));
+    let keep_alive_task = tokio::spawn(keep_alive_loop(writer.clone()));
+    // Abort both tasks on every exit path, including the early returns while
+    // the receiver is still deciding.
+    let _tasks = Tasks(vec![reader_task, keep_alive_task]);
 
     // The paired-key exchange only exists to let two devices that know each
     // other skip the confirmation. We never know the peer, so the offer is
@@ -211,48 +229,48 @@ async fn send_inner(
     if !accepted {
         let mut writer = writer.lock().await;
         let _ = writer.send(&disconnection()).await;
-        reader_task.abort();
         return Err(QuickShareError::Rejected("the receiver declined".into()));
     }
 
     let total: u64 = outgoing.iter().map(|item| item.size).sum();
     let mut transferred = 0u64;
-    let mut transfer = Transfer {
-        writer: &writer,
-        transferred: &mut transferred,
-        total,
-        event_tx,
-        incoming: &mut incoming_rx,
-        cancel: &cancel,
-    };
-    for item in &outgoing {
-        let sent = match &item.kind {
-            OutgoingKind::File(path) => transfer.send_file(item.payload_id, path).await?,
-            OutgoingKind::Text(text) => {
-                let mut writer = writer.lock().await;
-                send_bytes_with_id(&mut *writer, item.payload_id, text).await?;
-                let sent = text.len() as u64;
-                *transfer.transferred += sent;
-                emit(
-                    transfer.event_tx,
-                    SendEvent::Progress {
-                        transferred: *transfer.transferred,
-                        total,
-                    },
-                )
-                .await;
-                sent
-            }
+    {
+        let mut transfer = Transfer {
+            writer: &writer,
+            transferred: &mut transferred,
+            total,
+            event_tx,
+            incoming: &mut incoming_rx,
+            cancel: &cancel,
         };
-        tracing::debug!("Sent {} bytes of {:?}", sent, item.name);
+        for item in &outgoing {
+            let sent = match &item.kind {
+                OutgoingKind::File(path) => {
+                    transfer
+                        .send_file(item.payload_id, &item.name, path)
+                        .await?
+                }
+                OutgoingKind::Text(text) => {
+                    let mut writer = writer.lock().await;
+                    send_bytes_with_id(&mut *writer, item.payload_id, text).await?;
+                    let sent = text.len() as u64;
+                    *transfer.transferred += sent;
+                    emit(
+                        transfer.event_tx,
+                        SendEvent::Progress {
+                            transferred: *transfer.transferred,
+                            total,
+                        },
+                    )
+                    .await;
+                    sent
+                }
+            };
+            tracing::debug!("Sent {} bytes of {:?}", sent, item.name);
+        }
     }
 
-    {
-        let mut writer = writer.lock().await;
-        writer.send(&disconnection()).await?;
-    }
-    reader_task.abort();
-    Ok(())
+    complete_transfer(&writer, &mut incoming_rx, peer_safe_to_disconnect, total).await
 }
 
 async fn read_loop(
@@ -284,6 +302,22 @@ async fn read_loop(
                 }
             }
             Some(consts::FRAME_DISCONNECTION) => {
+                let (request, ack) = v1
+                    .disconnection
+                    .map(|disconnection| {
+                        (
+                            disconnection.request_safe_to_disconnect.unwrap_or(false),
+                            disconnection.ack_safe_to_disconnect.unwrap_or(false),
+                        )
+                    })
+                    .unwrap_or((false, false));
+                // A peer that asks before leaving is waiting for this reply
+                // so it can finish writing its payloads. Answer first, then
+                // report the close.
+                if request && !ack {
+                    let mut writer = writer.lock().await;
+                    let _ = writer.send(&disconnection_ack()).await;
+                }
                 let _ = incoming.send(Incoming::Disconnected).await;
                 break;
             }
@@ -361,6 +395,95 @@ async fn wait_for_setup(
     None
 }
 
+/// True when a setup frame is the receiver's cancellation.
+fn is_cancel(frame: &sharing::Frame) -> bool {
+    frame.v1.as_ref().and_then(|v1| v1.r#type) == Some(consts::SHARE_CANCEL)
+}
+
+/// Sends a `KEEP_ALIVE` every ten seconds so a long transfer is not mistaken
+/// for a dead connection by the receiver's watchdog.
+async fn keep_alive_loop(writer: Arc<Mutex<SecureWriter<OwnedWriteHalf>>>) {
+    let mut interval = tokio::time::interval(Duration::from_secs(10));
+    interval.tick().await;
+    loop {
+        interval.tick().await;
+        let mut writer = writer.lock().await;
+        if writer.send(&keep_alive()).await.is_err() {
+            break;
+        }
+    }
+}
+
+/// How long the receiver gets to finalize after the last payload byte. Small
+/// transfers need a few seconds; bigger ones get a second per 512 KiB chunk,
+/// capped so a stalled receiver cannot hold the sender forever.
+fn completion_timeout(total: u64) -> Duration {
+    let chunk = FILE_CHUNK_SIZE as u64;
+    let chunks = total.div_ceil(chunk).max(1);
+    Duration::from_millis((chunks * 1_000).clamp(5_000, 60_000))
+}
+
+/// Ends the session once every payload is out.
+///
+/// A receiver that advertises safe-to-disconnect is asked to finish writing
+/// and acknowledge; one that does not (version 0) must be allowed to close
+/// first, because it treats a sender-initiated disconnect as a failed
+/// transfer even when every byte arrived.
+async fn complete_transfer(
+    writer: &Arc<Mutex<SecureWriter<OwnedWriteHalf>>>,
+    incoming: &mut mpsc::Receiver<Incoming>,
+    peer_safe_to_disconnect: bool,
+    total: u64,
+) -> Result<()> {
+    if peer_safe_to_disconnect {
+        let mut writer = writer.lock().await;
+        // The receiver may already have said goodbye; a failed write here
+        // must not turn a completed transfer into an error.
+        let _ = writer.send(&disconnection_request()).await;
+        tracing::debug!("Quick Share payloads are out; asked the receiver to disconnect safely");
+    }
+
+    let deadline = tokio::time::Instant::now() + completion_timeout(total);
+    loop {
+        let remaining = deadline.saturating_duration_since(tokio::time::Instant::now());
+        if remaining.is_zero() {
+            tracing::warn!("Quick Share receiver did not confirm the transfer in time");
+            return Ok(());
+        }
+        match tokio::time::timeout(remaining, incoming.recv()).await {
+            Ok(Some(Incoming::Disconnected)) => {
+                tracing::info!("Quick Share receiver confirmed the transfer");
+                return Ok(());
+            }
+            Ok(None) => return Ok(()),
+            Ok(Some(Incoming::Failed(error))) => {
+                // A receiver that negotiated safe-to-disconnect answers the
+                // request before closing. A bare close means it never reached
+                // the finalize step, which is reported as a failed transfer on
+                // its side even though every byte arrived.
+                if peer_safe_to_disconnect {
+                    return Err(QuickShareError::protocol(format!(
+                        "the receiver closed the connection without confirming the transfer: {error}"
+                    )));
+                }
+                tracing::debug!("Quick Share connection ended while finishing: {error}");
+                return Ok(());
+            }
+            Ok(Some(Incoming::Setup(frame))) => {
+                if is_cancel(&frame) {
+                    return Err(QuickShareError::Rejected(
+                        "the receiver cancelled the transfer".into(),
+                    ));
+                }
+            }
+            Err(_) => {
+                tracing::warn!("Quick Share receiver did not confirm the transfer in time");
+                return Ok(());
+            }
+        }
+    }
+}
+
 async fn prepare_item(item: &SendItem) -> Result<Outgoing> {
     match item {
         SendItem::File(path) => {
@@ -409,7 +532,7 @@ fn introduction_frame(outgoing: &[Outgoing]) -> sharing::Frame {
                     payload_id: Some(item.payload_id),
                     size: Some(item.size as i64),
                     mime_type: Some(mime_type),
-                    id: None,
+                    id: Some(item.payload_id),
                     parent_folder: None,
                     attachment_hash: None,
                     is_sensitive_content: Some(false),
@@ -423,7 +546,7 @@ fn introduction_frame(outgoing: &[Outgoing]) -> sharing::Frame {
                     r#type: Some(if is_url { 2 } else { 1 }),
                     payload_id: Some(item.payload_id),
                     size: Some(item.size as i64),
-                    id: None,
+                    id: Some(item.payload_id),
                     is_sensitive_text: Some(false),
                 });
             }
@@ -435,6 +558,8 @@ fn introduction_frame(outgoing: &[Outgoing]) -> sharing::Frame {
         introduction: Some(sharing::IntroductionFrame {
             file_metadata,
             text_metadata,
+            // Stock receivers expect the use case even on a plain LAN send.
+            use_case: Some(consts::SHARE_USE_CASE_NEARBY_SHARE),
             ..Default::default()
         }),
         ..Default::default()
@@ -453,7 +578,7 @@ struct Transfer<'a> {
 }
 
 impl Transfer<'_> {
-    async fn send_file(&mut self, payload_id: i64, path: &Path) -> Result<u64> {
+    async fn send_file(&mut self, payload_id: i64, name: &str, path: &Path) -> Result<u64> {
         let mut file = File::open(path).await?;
         let size = file.metadata().await?.len();
         let mut offset = 0u64;
@@ -470,7 +595,14 @@ impl Transfer<'_> {
                             return Err(QuickShareError::Rejected("the receiver disconnected".into()));
                         }
                         Some(Incoming::Failed(error)) => return Err(QuickShareError::protocol(error)),
-                        Some(Incoming::Setup(_)) => continue,
+                        Some(Incoming::Setup(frame)) => {
+                            if is_cancel(&frame) {
+                                return Err(QuickShareError::Rejected(
+                                    "the receiver cancelled the transfer".into(),
+                                ));
+                            }
+                            continue;
+                        }
                     }
                 }
                 read = file.read(&mut buffer) => {
@@ -481,7 +613,7 @@ impl Transfer<'_> {
                         r#type: Some(consts::PAYLOAD_FILE),
                         total_size: Some(size as i64),
                         is_sensitive: Some(false),
-                        file_name: None,
+                        file_name: Some(name.to_string()),
                         parent_folder: None,
                         last_modified_timestamp_millis: None,
                     };
@@ -598,6 +730,13 @@ mod tests {
             Some("image/jpeg")
         );
         assert_eq!(introduction.text_metadata[0].r#type, Some(1));
+        // Stock receivers key attachments by these ids, not only by payload id.
+        assert_eq!(introduction.file_metadata[0].id, Some(1));
+        assert_eq!(introduction.text_metadata[0].id, Some(2));
+        assert_eq!(
+            introduction.use_case,
+            Some(consts::SHARE_USE_CASE_NEARBY_SHARE)
+        );
     }
 
     #[test]
@@ -606,6 +745,20 @@ mod tests {
         assert_eq!(
             guess_mime(Path::new("a.unknown")),
             "application/octet-stream"
+        );
+    }
+
+    #[test]
+    fn completion_timeout_scales_with_the_transfer() {
+        assert_eq!(completion_timeout(0), Duration::from_secs(5));
+        assert_eq!(completion_timeout(600 * 1024), Duration::from_secs(5));
+        assert_eq!(
+            completion_timeout(10 * 1024 * 1024),
+            Duration::from_secs(20)
+        );
+        assert_eq!(
+            completion_timeout(10 * 1024 * 1024 * 1024),
+            Duration::from_secs(60)
         );
     }
 }
