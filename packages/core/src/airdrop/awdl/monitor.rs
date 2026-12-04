@@ -82,6 +82,33 @@ impl MonitorSocket {
         self.ifindex
     }
 
+    /// The interface's hardware address, which AWDL uses as the node address.
+    pub fn hardware_address(&self) -> io::Result<crate::airdrop::awdl::mac::MacAddr> {
+        // SAFETY: socket(2) returns a fresh descriptor or -1.
+        let raw = unsafe { libc::socket(libc::AF_INET, libc::SOCK_DGRAM | libc::SOCK_CLOEXEC, 0) };
+        if raw < 0 {
+            return Err(io::Error::last_os_error());
+        }
+        // SAFETY: the descriptor is fresh and owned by this function.
+        let fd = unsafe { OwnedFd::from_raw_fd(raw) };
+
+        let mut request: libc::ifreq = unsafe { std::mem::zeroed() };
+        for (slot, byte) in request.ifr_name.iter_mut().zip(self.interface.bytes()) {
+            *slot = byte as libc::c_char;
+        }
+        // SAFETY: the descriptor is open and the request is a valid ifreq.
+        if unsafe { libc::ioctl(fd.as_raw_fd(), libc::SIOCGIFHWADDR, &mut request) } < 0 {
+            return Err(io::Error::last_os_error());
+        }
+        // SAFETY: SIOCGIFHWADDR filled in the hardware address.
+        let address = unsafe { request.ifr_ifru.ifru_hwaddr.sa_data };
+        let mut bytes = [0u8; 6];
+        for (slot, byte) in bytes.iter_mut().zip(address) {
+            *slot = byte as u8;
+        }
+        Ok(crate::airdrop::awdl::mac::MacAddr(bytes))
+    }
+
     /// Sends one frame. The buffer must include the radiotap header.
     pub fn send(&self, frame: &[u8]) -> io::Result<()> {
         // SAFETY: the frame pointer and length describe a live slice, and the

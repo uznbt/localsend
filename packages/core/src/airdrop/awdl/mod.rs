@@ -8,8 +8,15 @@ pub mod mac;
 #[cfg(target_os = "linux")]
 pub mod monitor;
 #[cfg(target_os = "linux")]
+pub mod netlink;
+#[cfg(target_os = "linux")]
 pub mod nl80211;
 pub mod radiotap;
+#[cfg(target_os = "linux")]
+pub mod rtnetlink;
+#[cfg(target_os = "linux")]
+pub mod runtime;
+pub mod schedule;
 pub mod sync;
 #[cfg(target_os = "linux")]
 pub mod tun;
@@ -22,6 +29,9 @@ pub use frame::{
     SyncParameters, Tlv, TlvKind, VersionInfo,
 };
 pub use mac::MacAddr;
+#[cfg(target_os = "linux")]
+pub use runtime::{Runtime, RuntimeConfig, RuntimeStats};
+pub use schedule::Schedule;
 pub use sync::SyncState;
 #[cfg(target_os = "linux")]
 pub use tun::TunDevice;

@@ -61,6 +61,21 @@ impl TunDevice {
         &self.name
     }
 
+    /// The interface index the kernel assigned to the device.
+    pub fn ifindex(&self) -> Result<u32> {
+        let name =
+            std::ffi::CString::new(self.name.clone()).map_err(|_| AirdropError::Malformed {
+                what: "TUN interface name",
+                reason: "contains a NUL byte",
+            })?;
+        // SAFETY: `name` is a valid NUL-terminated string.
+        let index = unsafe { libc::if_nametoindex(name.as_ptr()) };
+        if index == 0 {
+            return Err(io::Error::last_os_error().into());
+        }
+        Ok(index)
+    }
+
     /// Sets the interface MTU. IPv6 needs at least 1280 bytes.
     pub fn set_mtu(&self, mtu: u32) -> Result<()> {
         let socket = interface_socket()?;
@@ -116,6 +131,12 @@ impl TunDevice {
             return Err(io::Error::last_os_error().into());
         }
         Ok(read as usize)
+    }
+}
+
+impl AsRawFd for TunDevice {
+    fn as_raw_fd(&self) -> libc::c_int {
+        self.fd.as_raw_fd()
     }
 }
 

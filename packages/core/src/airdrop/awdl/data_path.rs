@@ -6,7 +6,29 @@
 //! their AWDL address, so a frame's `addr2` is enough to answer.
 
 use crate::airdrop::awdl::frame::{build_data_frame, DataFrame, ParsedFrame, ETHERTYPE_IPV6};
-use crate::airdrop::awdl::mac::{MacAddr, BROADCAST};
+use crate::airdrop::awdl::mac::MacAddr;
+use std::net::Ipv6Addr;
+
+/// The 802.11 multicast address RFC 2464 maps an IPv6 group to.
+pub fn multicast_mac(group: &[u8; 16]) -> MacAddr {
+    MacAddr([0x33, 0x33, group[12], group[13], group[14], group[15]])
+}
+
+/// The link-layer destination for an IPv6 packet leaving the kernel.
+///
+/// Multicast groups map to `33:33::/16`; unicast needs an EUI-64 link-local
+/// address, which is the only form AWDL peers use. Anything else (a global
+/// address, or a stable-privacy link-local) has no AWDL destination.
+pub fn destination(packet: &[u8]) -> Option<MacAddr> {
+    if packet.len() < 40 || packet[0] >> 4 != 6 {
+        return None;
+    }
+    let group: [u8; 16] = packet[24..40].try_into().ok()?;
+    if group[0] == 0xff {
+        return Some(multicast_mac(&group));
+    }
+    MacAddr::from_link_local(Ipv6Addr::from(group))
+}
 
 /// Wraps IPv6 packets in 802.11 data frames and unwraps them again.
 pub struct DataPath {
@@ -33,10 +55,11 @@ impl DataPath {
         build_data_frame(self.local, peer, self.sequence, &data)
     }
 
-    /// True when a parsed frame is addressed to this node.
+    /// True when a parsed frame is addressed to this node, individually or as
+    /// part of a multicast group.
     pub fn accepts(&self, frame: &ParsedFrame) -> bool {
         let header = frame.header();
-        header.addr1 == self.local || header.addr1 == BROADCAST
+        header.addr1 == self.local || header.addr1.is_multicast()
     }
 
     /// The sender and IPv6 packet carried by an AWDL data frame.
@@ -110,5 +133,50 @@ mod tests {
         let frame = build_data_frame(BOB, ALICE, 1, &data);
         let parsed = parse_frame(&frame).unwrap();
         assert!(path.decapsulate(&parsed).is_none());
+    }
+
+    #[test]
+    fn multicast_groups_map_to_33_33() {
+        let mut packet = vec![0x60, 0, 0, 0, 0, 0, 0x3a, 0xff];
+        packet.extend_from_slice(&ALICE.link_local().octets());
+        packet.extend_from_slice(&[0xff, 0x02, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xfb]);
+        assert_eq!(
+            destination(&packet),
+            Some(MacAddr([0x33, 0x33, 0, 0, 0, 0xfb]))
+        );
+    }
+
+    #[test]
+    fn unicast_needs_an_eui_64_address() {
+        let mut packet = vec![0x60, 0, 0, 0, 0, 0, 0x3a, 0x40];
+        packet.extend_from_slice(&ALICE.link_local().octets());
+        packet.extend_from_slice(&BOB.link_local().octets());
+        assert_eq!(destination(&packet), Some(BOB));
+
+        // A stable-privacy link-local address has no AWDL address behind it.
+        packet[24..40].copy_from_slice(&[
+            0xfe, 0x80, 0, 0, 0, 0, 0, 0, 0x12, 0x22, 0x48, 0xee, 0x70, 0xb0, 0x54, 0x7c,
+        ]);
+        assert_eq!(destination(&packet), None);
+    }
+
+    #[test]
+    fn short_or_non_ipv6_packets_have_no_destination() {
+        assert_eq!(destination(&[]), None);
+        assert_eq!(destination(&[0x45; 40]), None);
+    }
+
+    #[test]
+    fn multicast_frames_are_accepted() {
+        let mut alice = DataPath::new(ALICE);
+        let mut packet = vec![0x60, 0, 0, 0, 0, 0, 0x3a, 0xff];
+        packet.extend_from_slice(&BOB.link_local().octets());
+        packet.extend_from_slice(&[0xff, 0x02, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xfb]);
+        let frame = alice.encapsulate(
+            &packet,
+            multicast_mac(&[0xff, 0x02, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xfb]),
+        );
+        let parsed = parse_frame(&frame).unwrap();
+        assert!(alice.accepts(&parsed));
     }
 }

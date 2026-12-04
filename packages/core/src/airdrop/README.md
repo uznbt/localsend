@@ -27,8 +27,9 @@ cargo clippy -p localsend --features airdrop
 | AWDL TLVs (sync, election v1/v2, channel sequence, data path, ARPA, version) | done, unit tested |
 | Master election and sync/EAW clock | done, unit tested |
 | Monitor-mode transport (`AF_PACKET`) | done, needs `CAP_NET_RAW` |
-| Channel control via nl80211 | done, needs `CAP_NET_ADMIN`; the hopping scheduler is not written yet |
-| TUN device (`awdl0`), EUI-64 addresses, IPv6 framing | done, needs `CAP_NET_ADMIN`; the runtime loop is not wired yet |
+| Channel control via nl80211 | done, needs `CAP_NET_ADMIN`; the runtime retunes every extended window with `--hop` |
+| TUN device (`awdl0`), EUI-64 addresses, IPv6 framing | done; the address is configured through rtnetlink |
+| Runtime loop: election, PSF/MIF, data path, channel hopping | done, hardware tested |
 | mDNS `_airdrop._tcp`, `/Discover`, `/Ask`, `/Upload`, CPIO | not yet |
 
 Hardware probe (validated on an Intel 8265 with `iwlwifi`):
@@ -81,6 +82,31 @@ With `--peer` left at its default (the monitor's own address) the card echoes
 the injected frames, so the unwrap path runs too. The last run moved 38 kernel
 packets (mDNS, MLD and neighbour solicitations) out and got all 38 back.
 
+## Runtime
+
+`awdl_run` is the full node: it opens the monitor interface, tunes it, creates
+`awdl0`, disables the kernel's own address generation, assigns the EUI-64
+link-local address through rtnetlink, and then runs one `poll(2)` loop. The
+loop sends a synchronisation frame every 110 TU, a master indication frame in
+the middle of each extended window when the node is master, advances the
+election counter every 3.14 s, sweeps expired peers, and moves IPv6 packets
+between the TUN device and the air.
+
+```bash
+sudo awdl_run --monitor wlan0 --channel 149 --duration 30
+ping -6 -I awdl0 fe80::1234
+```
+
+Without `--hop` the radio stays on one channel and the advertised sequence
+repeats it in all 16 slots. With `--hop` the runtime follows the 16-slot
+sequence and retunes at extended window boundaries; multicast waits for slots
+0 and 10, and no frame starts within the 5 TU guard interval around a retune.
+
+On the Intel 8265, a 14 s fixed-channel run sent and received 338 action frames
+and 38 data frames, every one of them echoed by the card. A 10 s hopping run
+still sent 240 action frames, so the card survives retuning twice per 131 ms
+cycle; the lower count is the time `SET_WIPHY` takes out of the loop.
+
 ## Wire format
 
 An AWDL action frame is a plain 802.11 management frame (subtype action) whose
@@ -122,6 +148,7 @@ facts, not copyrightable expression.
 - Monitor mode plus injection is hardware dependent. Intel cards are known to
   be flaky at injection; the probe is the first thing to run on a new card.
 - The Wi-Fi card cannot be associated and on an arbitrary AWDL channel at the
-  same time, so a real run needs channel hopping and will interrupt the uplink
-  during the availability windows. The transport deliberately leaves that to
-  the caller until the scheduler exists.
+  same time, so a real run takes the interface over and interrupts the uplink.
+  With `--hop` the runtime retunes every extended window, but a single radio
+  spends part of each window retuning; real transfers will be slow until the
+  runtime can use a second card or the driver's off-channel support.

@@ -67,6 +67,10 @@ required-features = ["airdrop"]
 name = "awdl_tun"
 required-features = ["airdrop"]
 
+[[example]]
+name = "awdl_run"
+required-features = ["airdrop"]
+
 [features]
 default = []
 airdrop = []
