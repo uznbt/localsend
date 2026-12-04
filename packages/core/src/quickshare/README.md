@@ -30,7 +30,7 @@ let (event_tx, mut event_rx) = tokio::sync::mpsc::channel(16);
 let server = QuickShareServer::start(ServerConfig {
     alias: "Laptop".into(),
     device_type: consts::DEVICE_LAPTOP,
-    port: 0,
+    port: 53318,
     save_dir: "/tmp/incoming".into(),
     event_tx,
 })
@@ -40,6 +40,31 @@ while let Some(ServerEvent::Introduction { respond, .. }) = event_rx.recv().awai
     respond.send(Decision::Accept)?;
 }
 ```
+
+## Android interoperability notes
+
+Three details of the wire format cannot be guessed from the protos alone but
+are required to talk to a stock Android sender. All of them were found by
+capturing the failure (`Ukey2Alert`, then a frame that would not decode) and
+confirming the behaviour against NearDrop and the UKEY2 sources:
+
+- **P-256 coordinates are signed BigInteger encodings.** `BigInteger.toByteArray()`
+  drops leading zeros and prepends `0x00` when the high bit is set, so a
+  coordinate is 31–33 bytes, not the raw 32. Sending the raw form makes Android
+  reject the key with `BAD_PUBLIC_KEY`: *"Point encoding must use only
+  non-negative integers"*.
+- **Both sides send a plaintext `ConnectionResponse`.** The initiator answers
+  right after its UKEY2 `ClientFinish`, before any `SecureMessage`; the
+  responder reads that first, then answers with its own. Only afterwards does
+  the encrypted channel start.
+- **The responder closes the transfer.** After the last payload chunk the
+  receiver sends an encrypted `Disconnection` frame. Without it the sender
+  stays on "sending" at 100% forever.
+- **ALERT frames may be bare.** Android sends a `Ukey2Alert` body as the frame
+  itself instead of wrapping it in a `Ukey2Message`, so an unknown message type
+  is parsed as an alert before it is reported as a protocol error.
+
+## CLI
 
 The CLI exposes both sides for interoperability testing:
 
