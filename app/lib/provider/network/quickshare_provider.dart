@@ -129,19 +129,22 @@ class QuickShareService extends Notifier<QuickShareState> {
   }
 
   Future<void> stop() async {
-    await _subscription?.cancel();
-    _subscription = null;
     _rustDevices.clear();
     for (final token in _sendTokens.values) {
       token.cancel();
     }
     _sendTokens.clear();
     final stack = _stack;
+    final subscription = _subscription;
     _stack = null;
+    _subscription = null;
     state = state.copyWith(running: false, endpointId: null, devices: const {});
+    // The Rust event stream only ends when the stack is stopped: stop first,
+    // then cancelling the subscription returns instead of waiting forever.
     if (stack != null) {
       await stack.stop();
     }
+    await subscription?.cancel();
   }
 
   /// The Rust device behind a [QuickShareChannel], for [sendToEndpoint].
