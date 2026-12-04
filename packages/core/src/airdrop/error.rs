@@ -19,6 +19,8 @@ pub enum AirdropError {
     },
     #[error("unsupported {what}: {value}")]
     Unsupported { what: &'static str, value: String },
+    #[error("{what} exceeds the {limit}-byte limit")]
+    TooLarge { what: &'static str, limit: u64 },
     #[error(transparent)]
     Io(#[from] std::io::Error),
 }

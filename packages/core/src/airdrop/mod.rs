@@ -15,4 +15,6 @@
 //! LocalSend v2 protocol.
 
 pub mod awdl;
+pub mod cpio;
+pub mod dvzip;
 pub mod error;
