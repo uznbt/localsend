@@ -35,6 +35,13 @@ pub enum Command {
         #[command(subcommand)]
         command: QuickShareCommand,
     },
+
+    /// Send and receive with Apple AirDrop over AWDL (Linux, needs root)
+    #[command(name = "airdrop")]
+    AirDrop {
+        #[command(subcommand)]
+        command: AirDropCommand,
+    },
 }
 
 #[derive(Subcommand)]
@@ -74,6 +81,72 @@ pub enum QuickShareCommand {
 
         /// Files or directories to send (directories are collected recursively)
         #[arg(value_name = "PATH", required_unless_present = "text", num_args = 1..)]
+        paths: Vec<PathBuf>,
+    },
+}
+
+/// The AirDrop over AWDL subcommands.
+#[derive(Subcommand)]
+pub enum AirDropCommand {
+    /// Receive files from AirDrop senders on the AWDL link
+    Receive {
+        /// Monitor-mode interface to transmit and receive on
+        #[arg(long, default_value = "wlan0")]
+        monitor: String,
+
+        /// TUN interface to create for the AWDL IPv6 link
+        #[arg(long, default_value = "awdl0")]
+        tun: String,
+
+        /// Channel to stay on
+        #[arg(long, default_value_t = 149)]
+        channel: u8,
+
+        /// Follow the 16-slot channel sequence and retune every window
+        #[arg(long)]
+        hop: bool,
+
+        /// Accept every transfer without asking
+        #[arg(long)]
+        yes: bool,
+
+        /// Stop after this many seconds instead of waiting for Ctrl+C
+        #[arg(long, value_name = "SECONDS")]
+        duration: Option<u64>,
+    },
+
+    /// Send files to an AirDrop receiver on the AWDL link
+    Send {
+        /// Monitor-mode interface to transmit and receive on
+        #[arg(long, default_value = "wlan0")]
+        monitor: String,
+
+        /// TUN interface to create for the AWDL IPv6 link
+        #[arg(long, default_value = "awdl0")]
+        tun: String,
+
+        /// Channel to stay on
+        #[arg(long, default_value_t = 149)]
+        channel: u8,
+
+        /// Follow the 16-slot channel sequence and retune every window
+        #[arg(long)]
+        hop: bool,
+
+        /// Receiver name, matched against the mDNS instance
+        #[arg(long, value_name = "NAME", conflicts_with = "address")]
+        to: Option<String>,
+
+        /// Connect to this link-local IPv6 address instead of using mDNS
+        #[arg(long, value_name = "IP")]
+        address: Option<String>,
+
+        /// How long to wait for a receiver to appear
+        #[arg(long, default_value_t = 15, value_name = "SECONDS")]
+        wait: u64,
+
+        /// Files to send
+        #[arg(value_name = "PATH", required = true, num_args = 1..)]
         paths: Vec<PathBuf>,
     },
 }

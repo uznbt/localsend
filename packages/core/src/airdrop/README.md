@@ -158,6 +158,16 @@ sudo airdrop_run --monitor wlan0 --channel 149 \
 A run on the Intel 8265 transferred a text file and a 300 000-byte random file;
 both arrived byte-identical and no temporary file was left behind.
 
+The CLI exposes the same node without the example flags:
+
+```bash
+sudo localsend-cli airdrop receive --monitor wlan0 --channel 149
+sudo localsend-cli airdrop send --monitor wlan0 --channel 149 --to iPhone photo.jpg
+```
+
+`receive` asks before accepting a transfer unless `--yes` is given; `send`
+resolves `--to` through mDNS or takes `--address fe80::…` directly.
+
 ## Wire format
 
 An AWDL action frame is a plain 802.11 management frame (subtype action) whose

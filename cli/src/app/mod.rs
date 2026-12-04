@@ -1,3 +1,4 @@
+mod airdrop;
 mod devices;
 mod discovery;
 mod headless;
@@ -112,6 +113,42 @@ pub async fn run(args: Args) -> anyhow::Result<()> {
         };
     }
 
+    if let Some(Command::AirDrop { command }) = &args.command {
+        return match command {
+            crate::AirDropCommand::Receive {
+                monitor,
+                tun,
+                channel,
+                hop,
+                yes,
+                duration,
+            } => airdrop::receive(&args, monitor, tun, *channel, *hop, *yes, *duration).await,
+            crate::AirDropCommand::Send {
+                monitor,
+                tun,
+                channel,
+                hop,
+                to,
+                address,
+                wait,
+                paths,
+            } => {
+                airdrop::send(
+                    &args,
+                    monitor,
+                    tun,
+                    *channel,
+                    *hop,
+                    to.clone(),
+                    address.clone(),
+                    *wait,
+                    paths.clone(),
+                )
+                .await
+            }
+        };
+    }
+
     let (payload, target) = match &args.command {
         Some(Command::Send { to, text, paths }) => {
             let payload = match text {
@@ -126,6 +163,7 @@ pub async fn run(args: Args) -> anyhow::Result<()> {
         None => (Payload::Files(Vec::new()), None),
         // Handled before the payload is built.
         Some(Command::QuickShare { .. }) => unreachable!("handled above"),
+        Some(Command::AirDrop { .. }) => unreachable!("handled above"),
     };
     if let Payload::Files(paths) = &payload {
         for path in paths {

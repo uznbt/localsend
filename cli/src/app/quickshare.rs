@@ -307,7 +307,7 @@ fn device_at(address: &str) -> anyhow::Result<QuickShareDevice> {
     })
 }
 
-fn alias(args: &Args) -> String {
+pub(super) fn alias(args: &Args) -> String {
     args.alias.clone().unwrap_or_else(hostname)
 }
 
@@ -329,7 +329,7 @@ fn hostname() -> String {
     }
 }
 
-async fn prompt(question: &str) -> bool {
+pub(super) async fn prompt(question: &str) -> bool {
     let question = question.to_string();
     tokio::task::spawn_blocking(move || {
         print!("{question}");

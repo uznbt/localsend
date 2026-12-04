@@ -85,7 +85,7 @@ fn main() {
 
     let status = tokio.block_on(async move {
         let mut config = NodeConfig::new(runtime, &destination, &name);
-        config.advertise = advertise;
+        config = config.advertise(advertise);
         let node = match Node::start(config).await {
             Ok(node) => node,
             Err(error) => {

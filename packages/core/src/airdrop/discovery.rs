@@ -28,6 +28,10 @@ pub struct DiscoveryConfig {
     pub port: u16,
     /// The capability bits advertised in the TXT record.
     pub flags: u32,
+    /// Register the service. A sender that only browses turns this off.
+    pub advertise: bool,
+    /// Browse for other receivers.
+    pub browse: bool,
 }
 
 impl DiscoveryConfig {
@@ -44,6 +48,8 @@ impl DiscoveryConfig {
             address,
             port: protocol::PORT,
             flags: flags::DEFAULT,
+            advertise: true,
+            browse: true,
         }
     }
 }
@@ -95,6 +101,7 @@ pub enum DiscoveryEvent {
 pub struct Discovery {
     daemon: ServiceDaemon,
     full_name: String,
+    browse: bool,
     events: mpsc::Receiver<DiscoveryEvent>,
 }
 
@@ -114,48 +121,56 @@ impl Discovery {
             .map_err(discovery_error)?;
 
         let properties = [("flags", config.flags.to_string())];
-        let info = ServiceInfo::new(
-            protocol::SERVICE_TYPE,
-            &config.instance_name,
-            &config.host_name,
-            config.address,
-            config.port,
-            &properties[..],
-        )
-        .map_err(discovery_error)?;
-        let full_name = info.get_fullname().to_string();
-        daemon.register(info).map_err(discovery_error)?;
-
-        let receiver = daemon
-            .browse(protocol::SERVICE_TYPE)
+        let full_name = if config.advertise {
+            let info = ServiceInfo::new(
+                protocol::SERVICE_TYPE,
+                &config.instance_name,
+                &config.host_name,
+                config.address,
+                config.port,
+                &properties[..],
+            )
             .map_err(discovery_error)?;
+            let full_name = info.get_fullname().to_string();
+            daemon.register(info).map_err(discovery_error)?;
+            full_name
+        } else {
+            String::new()
+        };
+
         let (tx, events) = mpsc::channel(64);
-        let own_name = full_name.clone();
-        tokio::spawn(async move {
-            while let Ok(event) = receiver.recv_async().await {
-                let event = match event {
-                    ServiceEvent::ServiceResolved(info) => {
-                        if info.get_fullname() == own_name {
-                            continue;
+        if config.browse {
+            let receiver = daemon
+                .browse(protocol::SERVICE_TYPE)
+                .map_err(discovery_error)?;
+            let own_name = full_name.clone();
+            tokio::spawn(async move {
+                while let Ok(event) = receiver.recv_async().await {
+                    let event = match event {
+                        ServiceEvent::ServiceResolved(info) => {
+                            if info.get_fullname() == own_name {
+                                continue;
+                            }
+                            Some(DiscoveryEvent::Resolved(peer_from_info(&info)))
                         }
-                        Some(DiscoveryEvent::Resolved(peer_from_info(&info)))
-                    }
-                    ServiceEvent::ServiceRemoved(_, full_name) => {
-                        Some(DiscoveryEvent::Removed { full_name })
-                    }
-                    _ => None,
-                };
-                if let Some(event) = event {
-                    if tx.send(event).await.is_err() {
-                        return;
+                        ServiceEvent::ServiceRemoved(_, full_name) => {
+                            Some(DiscoveryEvent::Removed { full_name })
+                        }
+                        _ => None,
+                    };
+                    if let Some(event) = event {
+                        if tx.send(event).await.is_err() {
+                            return;
+                        }
                     }
                 }
-            }
-        });
+            });
+        }
 
         Ok(Self {
             daemon,
             full_name,
+            browse: config.browse,
             events,
         })
     }
@@ -167,10 +182,14 @@ impl Discovery {
 
     /// Withdraws the advertisement and stops the daemon.
     pub async fn stop(self) {
-        if let Ok(status) = self.daemon.unregister(&self.full_name) {
-            let _ = status.recv_async().await;
+        if !self.full_name.is_empty() {
+            if let Ok(status) = self.daemon.unregister(&self.full_name) {
+                let _ = status.recv_async().await;
+            }
         }
-        let _ = self.daemon.stop_browse(protocol::SERVICE_TYPE);
+        if self.browse {
+            let _ = self.daemon.stop_browse(protocol::SERVICE_TYPE);
+        }
         if let Ok(status) = self.daemon.shutdown() {
             let _ = status.recv_async().await;
         }
