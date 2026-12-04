@@ -18,6 +18,7 @@ import 'package:localsend_isolates/rust/api/http.dart';
 import 'package:localsend_isolates/rust/api/logging.dart';
 import 'package:localsend_isolates/rust/api/metadata.dart';
 import 'package:localsend_isolates/rust/api/model.dart';
+import 'package:localsend_isolates/rust/api/quickshare.dart';
 import 'package:localsend_isolates/rust/api/server.dart';
 import 'package:localsend_isolates/rust/api/stream.dart';
 import 'package:localsend_isolates/rust/api/webrtc.dart';
@@ -65,6 +66,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_RsHttpServerPtr =>
       wire.rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRsHttpServer;
 
+  CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_RsQuickSharePtr =>
+      wire.rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRsQuickShare;
+
   @protected
   AnyhowException dco_decode_AnyhowException(dynamic raw);
 
@@ -102,6 +106,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   RsHttpServer dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRsHttpServer(dynamic raw);
 
   @protected
+  RsQuickShare dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRsQuickShare(dynamic raw);
+
+  @protected
   Dart2RustStreamSink dco_decode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerDart2RustStreamSink(dynamic raw);
 
   @protected
@@ -133,6 +140,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   RsHttpServer dco_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRsHttpServer(dynamic raw);
+
+  @protected
+  RsQuickShare dco_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRsQuickShare(dynamic raw);
 
   @protected
   FutureOr<void> Function(LsSignalingConnection)
@@ -183,6 +193,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   RsHttpServer dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRsHttpServer(dynamic raw);
 
   @protected
+  RsQuickShare dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRsQuickShare(dynamic raw);
+
+  @protected
   Set<String> dco_decode_Set_String_None(dynamic raw);
 
   @protected
@@ -201,6 +214,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   RustStreamSink<RsHashFileEvent> dco_decode_StreamSink_rs_hash_file_event_Sse(dynamic raw);
+
+  @protected
+  RustStreamSink<RsQuickShareEvent> dco_decode_StreamSink_rs_quick_share_event_Sse(dynamic raw);
+
+  @protected
+  RustStreamSink<RsQuickShareSendEvent> dco_decode_StreamSink_rs_quick_share_send_event_Sse(dynamic raw);
 
   @protected
   RustStreamSink<RsServerEvent> dco_decode_StreamSink_rs_server_event_Sse(dynamic raw);
@@ -280,6 +299,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   RsHttpClientError dco_decode_box_autoadd_rs_http_client_error(dynamic raw);
 
   @protected
+  RsQuickShareDevice dco_decode_box_autoadd_rs_quick_share_device(dynamic raw);
+
+  @protected
+  RsQuickShareReceivedFile dco_decode_box_autoadd_rs_quick_share_received_file(dynamic raw);
+
+  @protected
   RsStoredDevice dco_decode_box_autoadd_rs_stored_device(dynamic raw);
 
   @protected
@@ -325,6 +350,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   int dco_decode_i_32(dynamic raw);
 
   @protected
+  PlatformInt64 dco_decode_i_64(dynamic raw);
+
+  @protected
   PlatformInt64 dco_decode_isize(dynamic raw);
 
   @protected
@@ -356,6 +384,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<RsDeviceLog> dco_decode_list_rs_device_log(dynamic raw);
+
+  @protected
+  List<RsQuickShareIncomingFile> dco_decode_list_rs_quick_share_incoming_file(dynamic raw);
+
+  @protected
+  List<RsQuickShareSendItem> dco_decode_list_rs_quick_share_send_item(dynamic raw);
 
   @protected
   List<RsStoredChannel> dco_decode_list_rs_stored_channel(dynamic raw);
@@ -468,6 +502,24 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   RsOutbound dco_decode_rs_outbound(dynamic raw);
+
+  @protected
+  RsQuickShareDevice dco_decode_rs_quick_share_device(dynamic raw);
+
+  @protected
+  RsQuickShareEvent dco_decode_rs_quick_share_event(dynamic raw);
+
+  @protected
+  RsQuickShareIncomingFile dco_decode_rs_quick_share_incoming_file(dynamic raw);
+
+  @protected
+  RsQuickShareReceivedFile dco_decode_rs_quick_share_received_file(dynamic raw);
+
+  @protected
+  RsQuickShareSendEvent dco_decode_rs_quick_share_send_event(dynamic raw);
+
+  @protected
+  RsQuickShareSendItem dco_decode_rs_quick_share_send_item(dynamic raw);
 
   @protected
   RsServerEvent dco_decode_rs_server_event(dynamic raw);
@@ -584,6 +636,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   RsHttpServer sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRsHttpServer(SseDeserializer deserializer);
 
   @protected
+  RsQuickShare sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRsQuickShare(SseDeserializer deserializer);
+
+  @protected
   Dart2RustStreamSink sse_decode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerDart2RustStreamSink(
     SseDeserializer deserializer,
   );
@@ -625,6 +680,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   RsHttpServer sse_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRsHttpServer(SseDeserializer deserializer);
+
+  @protected
+  RsQuickShare sse_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRsQuickShare(SseDeserializer deserializer);
 
   @protected
   Object sse_decode_DartOpaque(SseDeserializer deserializer);
@@ -671,6 +729,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   RsHttpServer sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRsHttpServer(SseDeserializer deserializer);
 
   @protected
+  RsQuickShare sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRsQuickShare(SseDeserializer deserializer);
+
+  @protected
   Set<String> sse_decode_Set_String_None(SseDeserializer deserializer);
 
   @protected
@@ -689,6 +750,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   RustStreamSink<RsHashFileEvent> sse_decode_StreamSink_rs_hash_file_event_Sse(SseDeserializer deserializer);
+
+  @protected
+  RustStreamSink<RsQuickShareEvent> sse_decode_StreamSink_rs_quick_share_event_Sse(SseDeserializer deserializer);
+
+  @protected
+  RustStreamSink<RsQuickShareSendEvent> sse_decode_StreamSink_rs_quick_share_send_event_Sse(SseDeserializer deserializer);
 
   @protected
   RustStreamSink<RsServerEvent> sse_decode_StreamSink_rs_server_event_Sse(SseDeserializer deserializer);
@@ -768,6 +835,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   RsHttpClientError sse_decode_box_autoadd_rs_http_client_error(SseDeserializer deserializer);
 
   @protected
+  RsQuickShareDevice sse_decode_box_autoadd_rs_quick_share_device(SseDeserializer deserializer);
+
+  @protected
+  RsQuickShareReceivedFile sse_decode_box_autoadd_rs_quick_share_received_file(SseDeserializer deserializer);
+
+  @protected
   RsStoredDevice sse_decode_box_autoadd_rs_stored_device(SseDeserializer deserializer);
 
   @protected
@@ -813,6 +886,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   int sse_decode_i_32(SseDeserializer deserializer);
 
   @protected
+  PlatformInt64 sse_decode_i_64(SseDeserializer deserializer);
+
+  @protected
   PlatformInt64 sse_decode_isize(SseDeserializer deserializer);
 
   @protected
@@ -844,6 +920,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<RsDeviceLog> sse_decode_list_rs_device_log(SseDeserializer deserializer);
+
+  @protected
+  List<RsQuickShareIncomingFile> sse_decode_list_rs_quick_share_incoming_file(SseDeserializer deserializer);
+
+  @protected
+  List<RsQuickShareSendItem> sse_decode_list_rs_quick_share_send_item(SseDeserializer deserializer);
 
   @protected
   List<RsStoredChannel> sse_decode_list_rs_stored_channel(SseDeserializer deserializer);
@@ -958,6 +1040,24 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   RsOutbound sse_decode_rs_outbound(SseDeserializer deserializer);
+
+  @protected
+  RsQuickShareDevice sse_decode_rs_quick_share_device(SseDeserializer deserializer);
+
+  @protected
+  RsQuickShareEvent sse_decode_rs_quick_share_event(SseDeserializer deserializer);
+
+  @protected
+  RsQuickShareIncomingFile sse_decode_rs_quick_share_incoming_file(SseDeserializer deserializer);
+
+  @protected
+  RsQuickShareReceivedFile sse_decode_rs_quick_share_received_file(SseDeserializer deserializer);
+
+  @protected
+  RsQuickShareSendEvent sse_decode_rs_quick_share_send_event(SseDeserializer deserializer);
+
+  @protected
+  RsQuickShareSendItem sse_decode_rs_quick_share_send_item(SseDeserializer deserializer);
 
   @protected
   RsServerEvent sse_decode_rs_server_event(SseDeserializer deserializer);
@@ -1086,6 +1186,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRsHttpServer(RsHttpServer self, SseSerializer serializer);
 
   @protected
+  void sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRsQuickShare(RsQuickShare self, SseSerializer serializer);
+
+  @protected
   void sse_encode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerDart2RustStreamSink(
     Dart2RustStreamSink self,
     SseSerializer serializer,
@@ -1138,6 +1241,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRsHttpServer(RsHttpServer self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRsQuickShare(RsQuickShare self, SseSerializer serializer);
 
   @protected
   void
@@ -1204,6 +1310,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRsHttpServer(RsHttpServer self, SseSerializer serializer);
 
   @protected
+  void sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRsQuickShare(RsQuickShare self, SseSerializer serializer);
+
+  @protected
   void sse_encode_Set_String_None(Set<String> self, SseSerializer serializer);
 
   @protected
@@ -1223,6 +1332,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_StreamSink_rs_hash_file_event_Sse(RustStreamSink<RsHashFileEvent> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_StreamSink_rs_quick_share_event_Sse(RustStreamSink<RsQuickShareEvent> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_StreamSink_rs_quick_share_send_event_Sse(RustStreamSink<RsQuickShareSendEvent> self, SseSerializer serializer);
 
   @protected
   void sse_encode_StreamSink_rs_server_event_Sse(RustStreamSink<RsServerEvent> self, SseSerializer serializer);
@@ -1303,6 +1418,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_box_autoadd_rs_http_client_error(RsHttpClientError self, SseSerializer serializer);
 
   @protected
+  void sse_encode_box_autoadd_rs_quick_share_device(RsQuickShareDevice self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_rs_quick_share_received_file(RsQuickShareReceivedFile self, SseSerializer serializer);
+
+  @protected
   void sse_encode_box_autoadd_rs_stored_device(RsStoredDevice self, SseSerializer serializer);
 
   @protected
@@ -1348,6 +1469,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_i_32(int self, SseSerializer serializer);
 
   @protected
+  void sse_encode_i_64(PlatformInt64 self, SseSerializer serializer);
+
+  @protected
   void sse_encode_isize(PlatformInt64 self, SseSerializer serializer);
 
   @protected
@@ -1379,6 +1503,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_list_rs_device_log(List<RsDeviceLog> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_rs_quick_share_incoming_file(List<RsQuickShareIncomingFile> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_rs_quick_share_send_item(List<RsQuickShareSendItem> self, SseSerializer serializer);
 
   @protected
   void sse_encode_list_rs_stored_channel(List<RsStoredChannel> self, SseSerializer serializer);
@@ -1494,6 +1624,24 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_rs_outbound(RsOutbound self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_rs_quick_share_device(RsQuickShareDevice self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_rs_quick_share_event(RsQuickShareEvent self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_rs_quick_share_incoming_file(RsQuickShareIncomingFile self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_rs_quick_share_received_file(RsQuickShareReceivedFile self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_rs_quick_share_send_event(RsQuickShareSendEvent self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_rs_quick_share_send_item(RsQuickShareSendItem self, SseSerializer serializer);
 
   @protected
   void sse_encode_rs_server_event(RsServerEvent self, SseSerializer serializer);
@@ -1632,6 +1780,12 @@ class RustLibWire implements BaseWire {
 
   void rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRsHttpServer(int ptr) =>
       wasmModule.rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRsHttpServer(ptr);
+
+  void rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRsQuickShare(int ptr) =>
+      wasmModule.rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRsQuickShare(ptr);
+
+  void rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRsQuickShare(int ptr) =>
+      wasmModule.rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRsQuickShare(ptr);
 }
 
 @JS('wasm_bindgen')
@@ -1683,4 +1837,8 @@ extension type RustLibWasmModule._(JSObject _) implements JSObject {
   external void rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRsHttpServer(int ptr);
 
   external void rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRsHttpServer(int ptr);
+
+  external void rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRsQuickShare(int ptr);
+
+  external void rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRsQuickShare(int ptr);
 }

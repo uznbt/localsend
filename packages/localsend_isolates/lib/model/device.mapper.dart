@@ -125,6 +125,7 @@ class DeviceChannelMapper extends ClassMapperBase<DeviceChannel> {
       MapperContainer.globals.use(_instance = DeviceChannelMapper._());
       HttpChannelMapper.ensureInitialized();
       SignalingChannelMapper.ensureInitialized();
+      QuickShareChannelMapper.ensureInitialized();
     }
     return _instance!;
   }
@@ -451,6 +452,164 @@ class _SignalingChannelCopyWithImpl<$R, $Out>
   SignalingChannelCopyWith<$R2, SignalingChannel, $Out2> $chain<$R2, $Out2>(
     Then<$Out2, $R2> t,
   ) => _SignalingChannelCopyWithImpl<$R2, $Out2>($value, $cast, t);
+}
+
+class QuickShareChannelMapper extends ClassMapperBase<QuickShareChannel> {
+  QuickShareChannelMapper._();
+
+  static QuickShareChannelMapper? _instance;
+  static QuickShareChannelMapper ensureInitialized() {
+    if (_instance == null) {
+      MapperContainer.globals.use(_instance = QuickShareChannelMapper._());
+      DeviceChannelMapper.ensureInitialized();
+    }
+    return _instance!;
+  }
+
+  @override
+  final String id = 'QuickShareChannel';
+
+  static String _$endpointId(QuickShareChannel v) => v.endpointId;
+  static const Field<QuickShareChannel, String> _f$endpointId = Field(
+    'endpointId',
+    _$endpointId,
+  );
+  static List<String> _$addresses(QuickShareChannel v) => v.addresses;
+  static const Field<QuickShareChannel, List<String>> _f$addresses = Field(
+    'addresses',
+    _$addresses,
+  );
+  static int _$port(QuickShareChannel v) => v.port;
+  static const Field<QuickShareChannel, int> _f$port = Field('port', _$port);
+
+  @override
+  final MappableFields<QuickShareChannel> fields = const {
+    #endpointId: _f$endpointId,
+    #addresses: _f$addresses,
+    #port: _f$port,
+  };
+
+  static QuickShareChannel _instantiate(DecodingData data) {
+    return QuickShareChannel(
+      endpointId: data.dec(_f$endpointId),
+      addresses: data.dec(_f$addresses),
+      port: data.dec(_f$port),
+    );
+  }
+
+  @override
+  final Function instantiate = _instantiate;
+
+  static QuickShareChannel fromJson(Map<String, dynamic> map) {
+    return ensureInitialized().decodeMap<QuickShareChannel>(map);
+  }
+
+  static QuickShareChannel deserialize(String json) {
+    return ensureInitialized().decodeJson<QuickShareChannel>(json);
+  }
+}
+
+mixin QuickShareChannelMappable {
+  String serialize() {
+    return QuickShareChannelMapper.ensureInitialized()
+        .encodeJson<QuickShareChannel>(this as QuickShareChannel);
+  }
+
+  Map<String, dynamic> toJson() {
+    return QuickShareChannelMapper.ensureInitialized()
+        .encodeMap<QuickShareChannel>(this as QuickShareChannel);
+  }
+
+  QuickShareChannelCopyWith<
+    QuickShareChannel,
+    QuickShareChannel,
+    QuickShareChannel
+  >
+  get copyWith =>
+      _QuickShareChannelCopyWithImpl<QuickShareChannel, QuickShareChannel>(
+        this as QuickShareChannel,
+        $identity,
+        $identity,
+      );
+  @override
+  String toString() {
+    return QuickShareChannelMapper.ensureInitialized().stringifyValue(
+      this as QuickShareChannel,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return QuickShareChannelMapper.ensureInitialized().equalsValue(
+      this as QuickShareChannel,
+      other,
+    );
+  }
+
+  @override
+  int get hashCode {
+    return QuickShareChannelMapper.ensureInitialized().hashValue(
+      this as QuickShareChannel,
+    );
+  }
+}
+
+extension QuickShareChannelValueCopy<$R, $Out>
+    on ObjectCopyWith<$R, QuickShareChannel, $Out> {
+  QuickShareChannelCopyWith<$R, QuickShareChannel, $Out>
+  get $asQuickShareChannel => $base.as(
+    (v, t, t2) => _QuickShareChannelCopyWithImpl<$R, $Out>(v, t, t2),
+  );
+}
+
+abstract class QuickShareChannelCopyWith<
+  $R,
+  $In extends QuickShareChannel,
+  $Out
+>
+    implements DeviceChannelCopyWith<$R, $In, $Out> {
+  ListCopyWith<$R, String, ObjectCopyWith<$R, String, String>> get addresses;
+  @override
+  $R call({String? endpointId, List<String>? addresses, int? port});
+  QuickShareChannelCopyWith<$R2, $In, $Out2> $chain<$R2, $Out2>(
+    Then<$Out2, $R2> t,
+  );
+}
+
+class _QuickShareChannelCopyWithImpl<$R, $Out>
+    extends ClassCopyWithBase<$R, QuickShareChannel, $Out>
+    implements QuickShareChannelCopyWith<$R, QuickShareChannel, $Out> {
+  _QuickShareChannelCopyWithImpl(super.value, super.then, super.then2);
+
+  @override
+  late final ClassMapperBase<QuickShareChannel> $mapper =
+      QuickShareChannelMapper.ensureInitialized();
+  @override
+  ListCopyWith<$R, String, ObjectCopyWith<$R, String, String>> get addresses =>
+      ListCopyWith(
+        $value.addresses,
+        (v, t) => ObjectCopyWith(v, $identity, t),
+        (v) => call(addresses: v),
+      );
+  @override
+  $R call({String? endpointId, List<String>? addresses, int? port}) => $apply(
+    FieldCopyWithData({
+      if (endpointId != null) #endpointId: endpointId,
+      if (addresses != null) #addresses: addresses,
+      if (port != null) #port: port,
+    }),
+  );
+  @override
+  QuickShareChannel $make(CopyWithData data) => QuickShareChannel(
+    endpointId: data.get(#endpointId, or: $value.endpointId),
+    addresses: data.get(#addresses, or: $value.addresses),
+    port: data.get(#port, or: $value.port),
+  );
+
+  @override
+  QuickShareChannelCopyWith<$R2, QuickShareChannel, $Out2> $chain<$R2, $Out2>(
+    Then<$Out2, $R2> t,
+  ) => _QuickShareChannelCopyWithImpl<$R2, $Out2>($value, $cast, t);
 }
 
 class DeviceMapper extends ClassMapperBase<Device> {

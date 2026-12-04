@@ -70,6 +70,27 @@ class SignalingChannel extends DeviceChannel with SignalingChannelMappable {
   const SignalingChannel({required this.signalingServer});
 }
 
+/// The device speaks Google Quick Share (Nearby Share) over the local network.
+/// It does not run a LocalSend server: it has no HTTP port and no certificate
+/// fingerprint, and it is not spoken to over LocalSend v2.
+@MappableClass()
+class QuickShareChannel extends DeviceChannel with QuickShareChannelMappable {
+  /// Endpoint ID from the mDNS instance name; identifies the device.
+  final String endpointId;
+
+  /// Addresses the device was resolved to, best first.
+  final List<String> addresses;
+
+  /// Port of the device's Quick Share TCP server.
+  final int port;
+
+  const QuickShareChannel({
+    required this.endpointId,
+    required this.addresses,
+    required this.port,
+  });
+}
+
 /// One retained observation of a stored device, for the device details UI.
 class DeviceLog {
   /// When the observation happened.
@@ -127,7 +148,8 @@ class DeviceLogMulticastInbound extends DeviceLogEvent {
 
 enum TransmissionMethod {
   http('HTTP'),
-  webrtc('WebRTC')
+  webrtc('WebRTC'),
+  quickShare('Quick Share'),
   ;
 
   final String label;
@@ -164,6 +186,7 @@ class Device with DeviceMappable {
         switch (channel) {
           HttpChannel() => TransmissionMethod.http,
           SignalingChannel() => TransmissionMethod.webrtc,
+          QuickShareChannel() => TransmissionMethod.quickShare,
         },
     };
   }

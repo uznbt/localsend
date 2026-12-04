@@ -15,6 +15,7 @@ import 'package:localsend_isolates/rust/api/http.dart';
 import 'package:localsend_isolates/rust/api/logging.dart';
 import 'package:localsend_isolates/rust/api/metadata.dart';
 import 'package:localsend_isolates/rust/api/model.dart';
+import 'package:localsend_isolates/rust/api/quickshare.dart';
 import 'package:localsend_isolates/rust/api/server.dart';
 import 'package:localsend_isolates/rust/api/stream.dart';
 import 'package:localsend_isolates/rust/api/webrtc.dart';
@@ -76,7 +77,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.12.0';
 
   @override
-  int get rustContentHash => 1374796560;
+  int get rustContentHash => -270774204;
 
   static const kDefaultExternalLibraryLoaderConfig = ExternalLibraryLoaderConfig(
     stem: 'rust_lib_localsend_app',
@@ -225,6 +226,23 @@ abstract class RustLibApi extends BaseApi {
 
   Future<void> crateApiServerRsHttpServerStop({required RsHttpServer that});
 
+  Future<String> crateApiQuickshareRsQuickShareEndpointId({required RsQuickShare that});
+
+  Stream<RsQuickShareEvent> crateApiQuickshareRsQuickShareListen({required RsQuickShare that});
+
+  Future<int> crateApiQuickshareRsQuickSharePort({required RsQuickShare that});
+
+  Future<bool> crateApiQuickshareRsQuickShareRespondIntroduction({required RsQuickShare that, required BigInt connectionId, required bool accept});
+
+  Stream<RsQuickShareSendEvent> crateApiQuickshareRsQuickShareSend({
+    required RsQuickShare that,
+    required RsQuickShareDevice device,
+    required List<RsQuickShareSendItem> items,
+    required RsCancellationToken cancel,
+  });
+
+  Future<void> crateApiQuickshareRsQuickShareStop({required RsQuickShare that});
+
   Future<String> crateApiWebrtcRtcFileReceiverGetFileId({required RtcFileReceiver that});
 
   Stream<Uint8List> crateApiWebrtcRtcFileReceiverReceive({required RtcFileReceiver that});
@@ -305,6 +323,14 @@ abstract class RustLibApi extends BaseApi {
     required String certPem,
     required String privateKeyPem,
     required BigInt timeoutMs,
+  });
+
+  Future<RsQuickShare> crateApiQuickshareStartQuickshare({
+    required String alias,
+    required int deviceType,
+    required int port,
+    required String saveDir,
+    required bool advertise,
   });
 
   Future<RsHttpServer> crateApiServerStartServer({
@@ -388,6 +414,12 @@ abstract class RustLibApi extends BaseApi {
   RustArcDecrementStrongCountFnType get rust_arc_decrement_strong_count_RsHttpServer;
 
   CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_RsHttpServerPtr;
+
+  RustArcIncrementStrongCountFnType get rust_arc_increment_strong_count_RsQuickShare;
+
+  RustArcDecrementStrongCountFnType get rust_arc_decrement_strong_count_RsQuickShare;
+
+  CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_RsQuickSharePtr;
 }
 
 class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
@@ -1313,13 +1345,183 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   );
 
   @override
+  Future<String> crateApiQuickshareRsQuickShareEndpointId({required RsQuickShare that}) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRsQuickShare(that, serializer);
+          pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 30, port: port_);
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_String,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiQuickshareRsQuickShareEndpointIdConstMeta,
+        argValues: [that],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiQuickshareRsQuickShareEndpointIdConstMeta => const TaskConstMeta(
+    debugName: 'RsQuickShare_endpoint_id',
+    argNames: ['that'],
+  );
+
+  @override
+  Stream<RsQuickShareEvent> crateApiQuickshareRsQuickShareListen({required RsQuickShare that}) {
+    final sink = RustStreamSink<RsQuickShareEvent>();
+    unawaited(
+      handler.executeNormal(
+        NormalTask(
+          callFfi: (port_) {
+            final serializer = SseSerializer(generalizedFrbRustBinding);
+            sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRsQuickShare(that, serializer);
+            sse_encode_StreamSink_rs_quick_share_event_Sse(sink, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 31, port: port_);
+          },
+          codec: SseCodec(
+            decodeSuccessData: sse_decode_unit,
+            decodeErrorData: null,
+          ),
+          constMeta: kCrateApiQuickshareRsQuickShareListenConstMeta,
+          argValues: [that, sink],
+          apiImpl: this,
+        ),
+      ),
+    );
+    return sink.stream;
+  }
+
+  TaskConstMeta get kCrateApiQuickshareRsQuickShareListenConstMeta => const TaskConstMeta(
+    debugName: 'RsQuickShare_listen',
+    argNames: ['that', 'sink'],
+  );
+
+  @override
+  Future<int> crateApiQuickshareRsQuickSharePort({required RsQuickShare that}) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRsQuickShare(that, serializer);
+          pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 32, port: port_);
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_u_16,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiQuickshareRsQuickSharePortConstMeta,
+        argValues: [that],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiQuickshareRsQuickSharePortConstMeta => const TaskConstMeta(
+    debugName: 'RsQuickShare_port',
+    argNames: ['that'],
+  );
+
+  @override
+  Future<bool> crateApiQuickshareRsQuickShareRespondIntroduction({required RsQuickShare that, required BigInt connectionId, required bool accept}) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRsQuickShare(that, serializer);
+          sse_encode_u_64(connectionId, serializer);
+          sse_encode_bool(accept, serializer);
+          pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 33, port: port_);
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_bool,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiQuickshareRsQuickShareRespondIntroductionConstMeta,
+        argValues: [that, connectionId, accept],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiQuickshareRsQuickShareRespondIntroductionConstMeta => const TaskConstMeta(
+    debugName: 'RsQuickShare_respond_introduction',
+    argNames: ['that', 'connectionId', 'accept'],
+  );
+
+  @override
+  Stream<RsQuickShareSendEvent> crateApiQuickshareRsQuickShareSend({
+    required RsQuickShare that,
+    required RsQuickShareDevice device,
+    required List<RsQuickShareSendItem> items,
+    required RsCancellationToken cancel,
+  }) {
+    final sink = RustStreamSink<RsQuickShareSendEvent>();
+    unawaited(
+      handler.executeNormal(
+        NormalTask(
+          callFfi: (port_) {
+            final serializer = SseSerializer(generalizedFrbRustBinding);
+            sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRsQuickShare(that, serializer);
+            sse_encode_box_autoadd_rs_quick_share_device(device, serializer);
+            sse_encode_list_rs_quick_share_send_item(items, serializer);
+            sse_encode_StreamSink_rs_quick_share_send_event_Sse(sink, serializer);
+            sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRsCancellationToken(cancel, serializer);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 34, port: port_);
+          },
+          codec: SseCodec(
+            decodeSuccessData: sse_decode_unit,
+            decodeErrorData: null,
+          ),
+          constMeta: kCrateApiQuickshareRsQuickShareSendConstMeta,
+          argValues: [that, device, items, sink, cancel],
+          apiImpl: this,
+        ),
+      ),
+    );
+    return sink.stream;
+  }
+
+  TaskConstMeta get kCrateApiQuickshareRsQuickShareSendConstMeta => const TaskConstMeta(
+    debugName: 'RsQuickShare_send',
+    argNames: ['that', 'device', 'items', 'sink', 'cancel'],
+  );
+
+  @override
+  Future<void> crateApiQuickshareRsQuickShareStop({required RsQuickShare that}) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRsQuickShare(that, serializer);
+          pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 35, port: port_);
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiQuickshareRsQuickShareStopConstMeta,
+        argValues: [that],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiQuickshareRsQuickShareStopConstMeta => const TaskConstMeta(
+    debugName: 'RsQuickShare_stop',
+    argNames: ['that'],
+  );
+
+  @override
   Future<String> crateApiWebrtcRtcFileReceiverGetFileId({required RtcFileReceiver that}) {
     return handler.executeNormal(
       NormalTask(
         callFfi: (port_) {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRTCFileReceiver(that, serializer);
-          pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 30, port: port_);
+          pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 36, port: port_);
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_String,
@@ -1347,7 +1549,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             final serializer = SseSerializer(generalizedFrbRustBinding);
             sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRTCFileReceiver(that, serializer);
             sse_encode_StreamSink_list_prim_u_8_strict_Sse(sink, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 31, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 37, port: port_);
           },
           codec: SseCodec(
             decodeSuccessData: sse_decode_unit,
@@ -1375,7 +1577,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRTCFileSender(that, serializer);
           sse_encode_list_prim_u_8_loose(data, serializer);
-          pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 32, port: port_);
+          pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 38, port: port_);
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_unit,
@@ -1400,7 +1602,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         callFfi: (port_) {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRTCReceiveController(that, serializer);
-          pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 33, port: port_);
+          pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 39, port: port_);
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_unit,
@@ -1428,7 +1630,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             final serializer = SseSerializer(generalizedFrbRustBinding);
             sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRTCReceiveController(that, serializer);
             sse_encode_StreamSink_rtc_file_error_Sse(sink, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 34, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 40, port: port_);
           },
           codec: SseCodec(
             decodeSuccessData: sse_decode_unit,
@@ -1455,7 +1657,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         callFfi: (port_) {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRTCReceiveController(that, serializer);
-          pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 35, port: port_);
+          pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 41, port: port_);
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_list_file_dto,
@@ -1483,7 +1685,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             final serializer = SseSerializer(generalizedFrbRustBinding);
             sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRTCReceiveController(that, serializer);
             sse_encode_StreamSink_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRTCFileReceiver_Sse(sink, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 36, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 42, port: port_);
           },
           codec: SseCodec(
             decodeSuccessData: sse_decode_unit,
@@ -1513,7 +1715,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             final serializer = SseSerializer(generalizedFrbRustBinding);
             sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRTCReceiveController(that, serializer);
             sse_encode_StreamSink_rtc_status_Sse(sink, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 37, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 43, port: port_);
           },
           codec: SseCodec(
             decodeSuccessData: sse_decode_unit,
@@ -1541,7 +1743,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRTCReceiveController(that, serializer);
           sse_encode_box_autoadd_rtc_send_file_response(status, serializer);
-          pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 38, port: port_);
+          pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 44, port: port_);
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_unit,
@@ -1567,7 +1769,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRTCReceiveController(that, serializer);
           sse_encode_String(pin, serializer);
-          pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 39, port: port_);
+          pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 45, port: port_);
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_unit,
@@ -1593,7 +1795,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRTCReceiveController(that, serializer);
           sse_encode_Set_String_None(selection, serializer);
-          pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 40, port: port_);
+          pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 46, port: port_);
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_unit,
@@ -1621,7 +1823,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             final serializer = SseSerializer(generalizedFrbRustBinding);
             sse_encode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRTCSendController(that, serializer);
             sse_encode_StreamSink_rtc_file_error_Sse(sink, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 41, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 47, port: port_);
           },
           codec: SseCodec(
             decodeSuccessData: sse_decode_unit,
@@ -1648,7 +1850,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         callFfi: (port_) {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRTCSendController(that, serializer);
-          pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 42, port: port_);
+          pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 48, port: port_);
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_Set_String_None,
@@ -1676,7 +1878,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             final serializer = SseSerializer(generalizedFrbRustBinding);
             sse_encode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRTCSendController(that, serializer);
             sse_encode_StreamSink_rtc_status_Sse(sink, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 43, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 49, port: port_);
           },
           codec: SseCodec(
             decodeSuccessData: sse_decode_unit,
@@ -1704,7 +1906,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRTCSendController(that, serializer);
           sse_encode_String(fileId, serializer);
-          pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 44, port: port_);
+          pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 50, port: port_);
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRTCFileSender,
@@ -1730,7 +1932,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRTCSendController(that, serializer);
           sse_encode_String(pin, serializer);
-          pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 45, port: port_);
+          pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 51, port: port_);
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_unit,
@@ -1769,7 +1971,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
               onConnection,
               serializer,
             );
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 46, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 52, port: port_);
           },
           codec: SseCodec(
             decodeSuccessData: sse_decode_unit,
@@ -1795,7 +1997,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 47)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 53)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRsCancellationToken,
@@ -1830,7 +2032,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           sse_encode_ls_http_client_version(version, serializer);
           sse_encode_opt_String(expectedFingerprint, serializer);
           sse_encode_opt_box_autoadd_u_32(timeoutMs, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 48)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 54)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRsHttpClient,
@@ -1854,7 +2056,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       NormalTask(
         callFfi: (port_) {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 49, port: port_);
+          pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 55, port: port_);
         },
         codec: SseCodec(
           decodeSuccessData:
@@ -1879,7 +2081,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       NormalTask(
         callFfi: (port_) {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 50, port: port_);
+          pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 56, port: port_);
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_unit,
@@ -1903,7 +2105,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       NormalTask(
         callFfi: (port_) {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 51, port: port_);
+          pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 57, port: port_);
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_key_pair,
@@ -1927,7 +2129,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       NormalTask(
         callFfi: (port_) {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 52, port: port_);
+          pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 58, port: port_);
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_security_context,
@@ -1958,7 +2160,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             sse_encode_opt_box_autoadd_i_32(fileDescriptor, serializer);
             sse_encode_opt_list_prim_u_8_strict(bytes, serializer);
             sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRsCancellationToken(cancelToken, serializer);
-            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 53, port: port_);
+            pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 59, port: port_);
           },
           codec: SseCodec(
             decodeSuccessData: sse_decode_unit,
@@ -1985,7 +2187,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(name, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 54)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 60)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_bool,
@@ -2010,7 +2212,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         callFfi: (port_) {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(path, serializer);
-          pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 55, port: port_);
+          pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 61, port: port_);
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_opt_box_autoadd_file_metadata,
@@ -2035,7 +2237,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(name, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 56)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 62)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_String,
@@ -2088,7 +2290,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           sse_encode_String(certPem, serializer);
           sse_encode_String(privateKeyPem, serializer);
           sse_encode_u_64(timeoutMs, serializer);
-          pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 57, port: port_);
+          pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 63, port: port_);
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRsDiscovery,
@@ -2137,6 +2339,41 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   );
 
   @override
+  Future<RsQuickShare> crateApiQuickshareStartQuickshare({
+    required String alias,
+    required int deviceType,
+    required int port,
+    required String saveDir,
+    required bool advertise,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(alias, serializer);
+          sse_encode_i_32(deviceType, serializer);
+          sse_encode_u_16(port, serializer);
+          sse_encode_String(saveDir, serializer);
+          sse_encode_bool(advertise, serializer);
+          pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 64, port: port_);
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRsQuickShare,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiQuickshareStartQuickshareConstMeta,
+        argValues: [alias, deviceType, port, saveDir, advertise],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiQuickshareStartQuickshareConstMeta => const TaskConstMeta(
+    debugName: 'start_quickshare',
+    argNames: ['alias', 'deviceType', 'port', 'saveDir', 'advertise'],
+  );
+
+  @override
   Future<RsHttpServer> crateApiServerStartServer({
     required int port,
     TlsConfig? tls,
@@ -2165,7 +2402,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           sse_encode_bool(verifyChecksums, serializer);
           sse_encode_box_autoadd_web_params(web, serializer);
           sse_encode_opt_String(showToken, serializer);
-          pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 58, port: port_);
+          pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 65, port: port_);
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRsHttpServer,
@@ -2191,7 +2428,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(cert, serializer);
           sse_encode_String(publicKey, serializer);
-          pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 59, port: port_);
+          pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 66, port: port_);
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_unit,
@@ -2305,6 +2542,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   RustArcDecrementStrongCountFnType get rust_arc_decrement_strong_count_RsHttpServer =>
       wire.rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRsHttpServer;
 
+  RustArcIncrementStrongCountFnType get rust_arc_increment_strong_count_RsQuickShare =>
+      wire.rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRsQuickShare;
+
+  RustArcDecrementStrongCountFnType get rust_arc_decrement_strong_count_RsQuickShare =>
+      wire.rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRsQuickShare;
+
   @protected
   AnyhowException dco_decode_AnyhowException(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
@@ -2378,6 +2621,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  RsQuickShare dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRsQuickShare(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return RsQuickShareImpl.frbInternalDcoDecode(raw as List<dynamic>);
+  }
+
+  @protected
   Dart2RustStreamSink dco_decode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerDart2RustStreamSink(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return Dart2RustStreamSinkImpl.frbInternalDcoDecode(raw as List<dynamic>);
@@ -2441,6 +2690,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   RsHttpServer dco_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRsHttpServer(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return RsHttpServerImpl.frbInternalDcoDecode(raw as List<dynamic>);
+  }
+
+  @protected
+  RsQuickShare dco_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRsQuickShare(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return RsQuickShareImpl.frbInternalDcoDecode(raw as List<dynamic>);
   }
 
   @protected
@@ -2537,6 +2792,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  RsQuickShare dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRsQuickShare(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return RsQuickShareImpl.frbInternalDcoDecode(raw as List<dynamic>);
+  }
+
+  @protected
   Set<String> dco_decode_Set_String_None(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return Set.from(dco_decode_list_String(raw));
@@ -2570,6 +2831,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   @protected
   RustStreamSink<RsHashFileEvent> dco_decode_StreamSink_rs_hash_file_event_Sse(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    throw UnimplementedError();
+  }
+
+  @protected
+  RustStreamSink<RsQuickShareEvent> dco_decode_StreamSink_rs_quick_share_event_Sse(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    throw UnimplementedError();
+  }
+
+  @protected
+  RustStreamSink<RsQuickShareSendEvent> dco_decode_StreamSink_rs_quick_share_send_event_Sse(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     throw UnimplementedError();
   }
@@ -2727,6 +3000,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  RsQuickShareDevice dco_decode_box_autoadd_rs_quick_share_device(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_rs_quick_share_device(raw);
+  }
+
+  @protected
+  RsQuickShareReceivedFile dco_decode_box_autoadd_rs_quick_share_received_file(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_rs_quick_share_received_file(raw);
+  }
+
+  @protected
   RsStoredDevice dco_decode_box_autoadd_rs_stored_device(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dco_decode_rs_stored_device(raw);
@@ -2854,6 +3139,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  PlatformInt64 dco_decode_i_64(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dcoDecodeI64(raw);
+  }
+
+  @protected
   PlatformInt64 dco_decode_isize(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dcoDecodeI64(raw);
@@ -2922,6 +3213,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   List<RsDeviceLog> dco_decode_list_rs_device_log(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return (raw as List<dynamic>).map(dco_decode_rs_device_log).toList();
+  }
+
+  @protected
+  List<RsQuickShareIncomingFile> dco_decode_list_rs_quick_share_incoming_file(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_rs_quick_share_incoming_file).toList();
+  }
+
+  @protected
+  List<RsQuickShareSendItem> dco_decode_list_rs_quick_share_send_item(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_rs_quick_share_send_item).toList();
   }
 
   @protected
@@ -3322,6 +3625,140 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   RsOutbound dco_decode_rs_outbound(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return RsOutbound.values[raw as int];
+  }
+
+  @protected
+  RsQuickShareDevice dco_decode_rs_quick_share_device(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 6) throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
+    return RsQuickShareDevice(
+      endpointId: dco_decode_String(arr[0]),
+      name: dco_decode_String(arr[1]),
+      deviceType: dco_decode_i_32(arr[2]),
+      addresses: dco_decode_list_String(arr[3]),
+      port: dco_decode_u_16(arr[4]),
+      lastSeenMillis: dco_decode_u_64(arr[5]),
+    );
+  }
+
+  @protected
+  RsQuickShareEvent dco_decode_rs_quick_share_event(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    switch (raw[0]) {
+      case 0:
+        return RsQuickShareEvent_Device(
+          dco_decode_box_autoadd_rs_quick_share_device(raw[1]),
+        );
+      case 1:
+        return RsQuickShareEvent_DeviceLost(
+          endpointId: dco_decode_String(raw[1]),
+        );
+      case 2:
+        return RsQuickShareEvent_Introduction(
+          connectionId: dco_decode_u_64(raw[1]),
+          peerAlias: dco_decode_String(raw[2]),
+          peerDeviceType: dco_decode_i_32(raw[3]),
+          pin: dco_decode_String(raw[4]),
+          files: dco_decode_list_rs_quick_share_incoming_file(raw[5]),
+        );
+      case 3:
+        return RsQuickShareEvent_Progress(
+          connectionId: dco_decode_u_64(raw[1]),
+          payloadId: dco_decode_i_64(raw[2]),
+          transferred: dco_decode_u_64(raw[3]),
+          total: dco_decode_u_64(raw[4]),
+        );
+      case 4:
+        return RsQuickShareEvent_FileReceived(
+          connectionId: dco_decode_u_64(raw[1]),
+          file: dco_decode_box_autoadd_rs_quick_share_received_file(raw[2]),
+        );
+      case 5:
+        return RsQuickShareEvent_Completed(
+          connectionId: dco_decode_u_64(raw[1]),
+        );
+      case 6:
+        return RsQuickShareEvent_Failed(
+          connectionId: dco_decode_u_64(raw[1]),
+          error: dco_decode_String(raw[2]),
+        );
+      case 7:
+        return RsQuickShareEvent_DiscoveryFailed(
+          dco_decode_String(raw[1]),
+        );
+      default:
+        throw Exception('unreachable');
+    }
+  }
+
+  @protected
+  RsQuickShareIncomingFile dco_decode_rs_quick_share_incoming_file(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 4) throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+    return RsQuickShareIncomingFile(
+      payloadId: dco_decode_i_64(arr[0]),
+      name: dco_decode_String(arr[1]),
+      size: dco_decode_u_64(arr[2]),
+      mimeType: dco_decode_String(arr[3]),
+    );
+  }
+
+  @protected
+  RsQuickShareReceivedFile dco_decode_rs_quick_share_received_file(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 5) throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
+    return RsQuickShareReceivedFile(
+      payloadId: dco_decode_i_64(arr[0]),
+      name: dco_decode_String(arr[1]),
+      path: dco_decode_String(arr[2]),
+      size: dco_decode_u_64(arr[3]),
+      mimeType: dco_decode_String(arr[4]),
+    );
+  }
+
+  @protected
+  RsQuickShareSendEvent dco_decode_rs_quick_share_send_event(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    switch (raw[0]) {
+      case 0:
+        return RsQuickShareSendEvent_Connected(
+          peerAlias: dco_decode_String(raw[1]),
+          pin: dco_decode_String(raw[2]),
+        );
+      case 1:
+        return RsQuickShareSendEvent_Progress(
+          transferred: dco_decode_u_64(raw[1]),
+          total: dco_decode_u_64(raw[2]),
+        );
+      case 2:
+        return RsQuickShareSendEvent_Finished();
+      case 3:
+        return RsQuickShareSendEvent_Failed(
+          dco_decode_String(raw[1]),
+        );
+      default:
+        throw Exception('unreachable');
+    }
+  }
+
+  @protected
+  RsQuickShareSendItem dco_decode_rs_quick_share_send_item(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    switch (raw[0]) {
+      case 0:
+        return RsQuickShareSendItem_File(
+          dco_decode_String(raw[1]),
+        );
+      case 1:
+        return RsQuickShareSendItem_Text(
+          dco_decode_String(raw[1]),
+        );
+      default:
+        throw Exception('unreachable');
+    }
   }
 
   @protected
@@ -3747,6 +4184,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  RsQuickShare sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRsQuickShare(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return RsQuickShareImpl.frbInternalSseDecode(sse_decode_usize(deserializer), sse_decode_i_32(deserializer));
+  }
+
+  @protected
   Dart2RustStreamSink sse_decode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerDart2RustStreamSink(
     SseDeserializer deserializer,
   ) {
@@ -3822,6 +4265,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   RsHttpServer sse_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRsHttpServer(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return RsHttpServerImpl.frbInternalSseDecode(sse_decode_usize(deserializer), sse_decode_i_32(deserializer));
+  }
+
+  @protected
+  RsQuickShare sse_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRsQuickShare(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return RsQuickShareImpl.frbInternalSseDecode(sse_decode_usize(deserializer), sse_decode_i_32(deserializer));
   }
 
   @protected
@@ -3914,6 +4363,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  RsQuickShare sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRsQuickShare(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return RsQuickShareImpl.frbInternalSseDecode(sse_decode_usize(deserializer), sse_decode_i_32(deserializer));
+  }
+
+  @protected
   Set<String> sse_decode_Set_String_None(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var inner = sse_decode_list_String(deserializer);
@@ -3948,6 +4403,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   @protected
   RustStreamSink<RsHashFileEvent> sse_decode_StreamSink_rs_hash_file_event_Sse(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    throw UnimplementedError('Unreachable ()');
+  }
+
+  @protected
+  RustStreamSink<RsQuickShareEvent> sse_decode_StreamSink_rs_quick_share_event_Sse(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    throw UnimplementedError('Unreachable ()');
+  }
+
+  @protected
+  RustStreamSink<RsQuickShareSendEvent> sse_decode_StreamSink_rs_quick_share_send_event_Sse(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     throw UnimplementedError('Unreachable ()');
   }
@@ -4107,6 +4574,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  RsQuickShareDevice sse_decode_box_autoadd_rs_quick_share_device(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_rs_quick_share_device(deserializer));
+  }
+
+  @protected
+  RsQuickShareReceivedFile sse_decode_box_autoadd_rs_quick_share_received_file(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_rs_quick_share_received_file(deserializer));
+  }
+
+  @protected
   RsStoredDevice sse_decode_box_autoadd_rs_stored_device(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return (sse_decode_rs_stored_device(deserializer));
@@ -4228,6 +4707,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  PlatformInt64 sse_decode_i_64(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return deserializer.buffer.getPlatformInt64();
+  }
+
+  @protected
   PlatformInt64 sse_decode_isize(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return deserializer.buffer.getPlatformInt64();
@@ -4335,6 +4820,30 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var ans_ = <RsDeviceLog>[];
     for (var idx_ = 0; idx_ < len_; ++idx_) {
       ans_.add(sse_decode_rs_device_log(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<RsQuickShareIncomingFile> sse_decode_list_rs_quick_share_incoming_file(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <RsQuickShareIncomingFile>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_rs_quick_share_incoming_file(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<RsQuickShareSendItem> sse_decode_list_rs_quick_share_send_item(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <RsQuickShareSendItem>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_rs_quick_share_send_item(deserializer));
     }
     return ans_;
   }
@@ -4792,6 +5301,137 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  RsQuickShareDevice sse_decode_rs_quick_share_device(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_endpointId = sse_decode_String(deserializer);
+    var var_name = sse_decode_String(deserializer);
+    var var_deviceType = sse_decode_i_32(deserializer);
+    var var_addresses = sse_decode_list_String(deserializer);
+    var var_port = sse_decode_u_16(deserializer);
+    var var_lastSeenMillis = sse_decode_u_64(deserializer);
+    return RsQuickShareDevice(
+      endpointId: var_endpointId,
+      name: var_name,
+      deviceType: var_deviceType,
+      addresses: var_addresses,
+      port: var_port,
+      lastSeenMillis: var_lastSeenMillis,
+    );
+  }
+
+  @protected
+  RsQuickShareEvent sse_decode_rs_quick_share_event(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var tag_ = sse_decode_i_32(deserializer);
+    switch (tag_) {
+      case 0:
+        var var_field0 = sse_decode_box_autoadd_rs_quick_share_device(deserializer);
+        return RsQuickShareEvent_Device(var_field0);
+      case 1:
+        var var_endpointId = sse_decode_String(deserializer);
+        return RsQuickShareEvent_DeviceLost(endpointId: var_endpointId);
+      case 2:
+        var var_connectionId = sse_decode_u_64(deserializer);
+        var var_peerAlias = sse_decode_String(deserializer);
+        var var_peerDeviceType = sse_decode_i_32(deserializer);
+        var var_pin = sse_decode_String(deserializer);
+        var var_files = sse_decode_list_rs_quick_share_incoming_file(deserializer);
+        return RsQuickShareEvent_Introduction(
+          connectionId: var_connectionId,
+          peerAlias: var_peerAlias,
+          peerDeviceType: var_peerDeviceType,
+          pin: var_pin,
+          files: var_files,
+        );
+      case 3:
+        var var_connectionId = sse_decode_u_64(deserializer);
+        var var_payloadId = sse_decode_i_64(deserializer);
+        var var_transferred = sse_decode_u_64(deserializer);
+        var var_total = sse_decode_u_64(deserializer);
+        return RsQuickShareEvent_Progress(connectionId: var_connectionId, payloadId: var_payloadId, transferred: var_transferred, total: var_total);
+      case 4:
+        var var_connectionId = sse_decode_u_64(deserializer);
+        var var_file = sse_decode_box_autoadd_rs_quick_share_received_file(deserializer);
+        return RsQuickShareEvent_FileReceived(connectionId: var_connectionId, file: var_file);
+      case 5:
+        var var_connectionId = sse_decode_u_64(deserializer);
+        return RsQuickShareEvent_Completed(connectionId: var_connectionId);
+      case 6:
+        var var_connectionId = sse_decode_u_64(deserializer);
+        var var_error = sse_decode_String(deserializer);
+        return RsQuickShareEvent_Failed(connectionId: var_connectionId, error: var_error);
+      case 7:
+        var var_field0 = sse_decode_String(deserializer);
+        return RsQuickShareEvent_DiscoveryFailed(var_field0);
+      default:
+        throw UnimplementedError('');
+    }
+  }
+
+  @protected
+  RsQuickShareIncomingFile sse_decode_rs_quick_share_incoming_file(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_payloadId = sse_decode_i_64(deserializer);
+    var var_name = sse_decode_String(deserializer);
+    var var_size = sse_decode_u_64(deserializer);
+    var var_mimeType = sse_decode_String(deserializer);
+    return RsQuickShareIncomingFile(payloadId: var_payloadId, name: var_name, size: var_size, mimeType: var_mimeType);
+  }
+
+  @protected
+  RsQuickShareReceivedFile sse_decode_rs_quick_share_received_file(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_payloadId = sse_decode_i_64(deserializer);
+    var var_name = sse_decode_String(deserializer);
+    var var_path = sse_decode_String(deserializer);
+    var var_size = sse_decode_u_64(deserializer);
+    var var_mimeType = sse_decode_String(deserializer);
+    return RsQuickShareReceivedFile(payloadId: var_payloadId, name: var_name, path: var_path, size: var_size, mimeType: var_mimeType);
+  }
+
+  @protected
+  RsQuickShareSendEvent sse_decode_rs_quick_share_send_event(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var tag_ = sse_decode_i_32(deserializer);
+    switch (tag_) {
+      case 0:
+        var var_peerAlias = sse_decode_String(deserializer);
+        var var_pin = sse_decode_String(deserializer);
+        return RsQuickShareSendEvent_Connected(peerAlias: var_peerAlias, pin: var_pin);
+      case 1:
+        var var_transferred = sse_decode_u_64(deserializer);
+        var var_total = sse_decode_u_64(deserializer);
+        return RsQuickShareSendEvent_Progress(transferred: var_transferred, total: var_total);
+      case 2:
+        return RsQuickShareSendEvent_Finished();
+      case 3:
+        var var_field0 = sse_decode_String(deserializer);
+        return RsQuickShareSendEvent_Failed(var_field0);
+      default:
+        throw UnimplementedError('');
+    }
+  }
+
+  @protected
+  RsQuickShareSendItem sse_decode_rs_quick_share_send_item(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var tag_ = sse_decode_i_32(deserializer);
+    switch (tag_) {
+      case 0:
+        var var_field0 = sse_decode_String(deserializer);
+        return RsQuickShareSendItem_File(var_field0);
+      case 1:
+        var var_field0 = sse_decode_String(deserializer);
+        return RsQuickShareSendItem_Text(var_field0);
+      default:
+        throw UnimplementedError('');
+    }
+  }
+
+  @protected
   RsServerEvent sse_decode_rs_server_event(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
 
@@ -5210,6 +5850,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRsQuickShare(RsQuickShare self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_usize((self as RsQuickShareImpl).frbInternalSseEncode(move: true), serializer);
+  }
+
+  @protected
   void sse_encode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerDart2RustStreamSink(
     Dart2RustStreamSink self,
     SseSerializer serializer,
@@ -5294,6 +5940,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   void sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRsHttpServer(RsHttpServer self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_usize((self as RsHttpServerImpl).frbInternalSseEncode(move: false), serializer);
+  }
+
+  @protected
+  void sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRsQuickShare(RsQuickShare self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_usize((self as RsQuickShareImpl).frbInternalSseEncode(move: false), serializer);
   }
 
   @protected
@@ -5414,6 +6066,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRsQuickShare(RsQuickShare self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_usize((self as RsQuickShareImpl).frbInternalSseEncode(move: null), serializer);
+  }
+
+  @protected
   void sse_encode_Set_String_None(Set<String> self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_list_String(self.toList(), serializer);
@@ -5485,6 +6143,34 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       self.setupAndSerialize(
         codec: SseCodec(
           decodeSuccessData: sse_decode_rs_hash_file_event,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+      ),
+      serializer,
+    );
+  }
+
+  @protected
+  void sse_encode_StreamSink_rs_quick_share_event_Sse(RustStreamSink<RsQuickShareEvent> self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(
+      self.setupAndSerialize(
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_rs_quick_share_event,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+      ),
+      serializer,
+    );
+  }
+
+  @protected
+  void sse_encode_StreamSink_rs_quick_share_send_event_Sse(RustStreamSink<RsQuickShareSendEvent> self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(
+      self.setupAndSerialize(
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_rs_quick_share_send_event,
           decodeErrorData: sse_decode_AnyhowException,
         ),
       ),
@@ -5686,6 +6372,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_box_autoadd_rs_quick_share_device(RsQuickShareDevice self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_rs_quick_share_device(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_rs_quick_share_received_file(RsQuickShareReceivedFile self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_rs_quick_share_received_file(self, serializer);
+  }
+
+  @protected
   void sse_encode_box_autoadd_rs_stored_device(RsStoredDevice self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_rs_stored_device(self, serializer);
@@ -5793,6 +6491,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_i_64(PlatformInt64 self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    serializer.buffer.putPlatformInt64(self);
+  }
+
+  @protected
   void sse_encode_isize(PlatformInt64 self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     serializer.buffer.putPlatformInt64(self);
@@ -5879,6 +6583,24 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_i_32(self.length, serializer);
     for (final item in self) {
       sse_encode_rs_device_log(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_rs_quick_share_incoming_file(List<RsQuickShareIncomingFile> self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_rs_quick_share_incoming_file(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_rs_quick_share_send_item(List<RsQuickShareSendItem> self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_rs_quick_share_send_item(item, serializer);
     }
   }
 
@@ -6248,6 +6970,120 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   void sse_encode_rs_outbound(RsOutbound self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
+  void sse_encode_rs_quick_share_device(RsQuickShareDevice self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.endpointId, serializer);
+    sse_encode_String(self.name, serializer);
+    sse_encode_i_32(self.deviceType, serializer);
+    sse_encode_list_String(self.addresses, serializer);
+    sse_encode_u_16(self.port, serializer);
+    sse_encode_u_64(self.lastSeenMillis, serializer);
+  }
+
+  @protected
+  void sse_encode_rs_quick_share_event(RsQuickShareEvent self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    switch (self) {
+      case RsQuickShareEvent_Device(field0: final field0):
+        sse_encode_i_32(0, serializer);
+        sse_encode_box_autoadd_rs_quick_share_device(field0, serializer);
+      case RsQuickShareEvent_DeviceLost(endpointId: final endpointId):
+        sse_encode_i_32(1, serializer);
+        sse_encode_String(endpointId, serializer);
+      case RsQuickShareEvent_Introduction(
+        connectionId: final connectionId,
+        peerAlias: final peerAlias,
+        peerDeviceType: final peerDeviceType,
+        pin: final pin,
+        files: final files,
+      ):
+        sse_encode_i_32(2, serializer);
+        sse_encode_u_64(connectionId, serializer);
+        sse_encode_String(peerAlias, serializer);
+        sse_encode_i_32(peerDeviceType, serializer);
+        sse_encode_String(pin, serializer);
+        sse_encode_list_rs_quick_share_incoming_file(files, serializer);
+      case RsQuickShareEvent_Progress(
+        connectionId: final connectionId,
+        payloadId: final payloadId,
+        transferred: final transferred,
+        total: final total,
+      ):
+        sse_encode_i_32(3, serializer);
+        sse_encode_u_64(connectionId, serializer);
+        sse_encode_i_64(payloadId, serializer);
+        sse_encode_u_64(transferred, serializer);
+        sse_encode_u_64(total, serializer);
+      case RsQuickShareEvent_FileReceived(connectionId: final connectionId, file: final file):
+        sse_encode_i_32(4, serializer);
+        sse_encode_u_64(connectionId, serializer);
+        sse_encode_box_autoadd_rs_quick_share_received_file(file, serializer);
+      case RsQuickShareEvent_Completed(connectionId: final connectionId):
+        sse_encode_i_32(5, serializer);
+        sse_encode_u_64(connectionId, serializer);
+      case RsQuickShareEvent_Failed(connectionId: final connectionId, error: final error):
+        sse_encode_i_32(6, serializer);
+        sse_encode_u_64(connectionId, serializer);
+        sse_encode_String(error, serializer);
+      case RsQuickShareEvent_DiscoveryFailed(field0: final field0):
+        sse_encode_i_32(7, serializer);
+        sse_encode_String(field0, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_rs_quick_share_incoming_file(RsQuickShareIncomingFile self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_64(self.payloadId, serializer);
+    sse_encode_String(self.name, serializer);
+    sse_encode_u_64(self.size, serializer);
+    sse_encode_String(self.mimeType, serializer);
+  }
+
+  @protected
+  void sse_encode_rs_quick_share_received_file(RsQuickShareReceivedFile self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_64(self.payloadId, serializer);
+    sse_encode_String(self.name, serializer);
+    sse_encode_String(self.path, serializer);
+    sse_encode_u_64(self.size, serializer);
+    sse_encode_String(self.mimeType, serializer);
+  }
+
+  @protected
+  void sse_encode_rs_quick_share_send_event(RsQuickShareSendEvent self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    switch (self) {
+      case RsQuickShareSendEvent_Connected(peerAlias: final peerAlias, pin: final pin):
+        sse_encode_i_32(0, serializer);
+        sse_encode_String(peerAlias, serializer);
+        sse_encode_String(pin, serializer);
+      case RsQuickShareSendEvent_Progress(transferred: final transferred, total: final total):
+        sse_encode_i_32(1, serializer);
+        sse_encode_u_64(transferred, serializer);
+        sse_encode_u_64(total, serializer);
+      case RsQuickShareSendEvent_Finished():
+        sse_encode_i_32(2, serializer);
+      case RsQuickShareSendEvent_Failed(field0: final field0):
+        sse_encode_i_32(3, serializer);
+        sse_encode_String(field0, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_rs_quick_share_send_item(RsQuickShareSendItem self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    switch (self) {
+      case RsQuickShareSendItem_File(field0: final field0):
+        sse_encode_i_32(0, serializer);
+        sse_encode_String(field0, serializer);
+      case RsQuickShareSendItem_Text(field0: final field0):
+        sse_encode_i_32(1, serializer);
+        sse_encode_String(field0, serializer);
+    }
   }
 
   @protected
@@ -6940,6 +7776,66 @@ class RsHttpServerImpl extends RustOpaque implements RsHttpServer {
   /// Stops the server.
   /// Returns after the listeners are closed, so the port can be bound again.
   Future<void> stop() => RustLib.instance.api.crateApiServerRsHttpServerStop(
+    that: this,
+  );
+}
+
+@sealed
+class RsQuickShareImpl extends RustOpaque implements RsQuickShare {
+  // Not to be used by end users
+  RsQuickShareImpl.frbInternalDcoDecode(List<dynamic> wire) : super.frbInternalDcoDecode(wire, _kStaticData);
+
+  // Not to be used by end users
+  RsQuickShareImpl.frbInternalSseDecode(BigInt ptr, int externalSizeOnNative) : super.frbInternalSseDecode(ptr, externalSizeOnNative, _kStaticData);
+
+  static final _kStaticData = RustArcStaticData(
+    rustArcIncrementStrongCount: RustLib.instance.api.rust_arc_increment_strong_count_RsQuickShare,
+    rustArcDecrementStrongCount: RustLib.instance.api.rust_arc_decrement_strong_count_RsQuickShare,
+    rustArcDecrementStrongCountPtr: RustLib.instance.api.rust_arc_decrement_strong_count_RsQuickSharePtr,
+  );
+
+  /// This device's endpoint ID, as announced over mDNS.
+  Future<String> endpointId() => RustLib.instance.api.crateApiQuickshareRsQuickShareEndpointId(
+    that: this,
+  );
+
+  /// Emits receiver and discovery events until the stack is stopped.
+  /// Can only be listened to once.
+  ///
+  /// Also returns when the Dart side of the stream is gone (e.g. after a
+  /// hot restart), so this call does not keep the receiver alive forever.
+  Stream<RsQuickShareEvent> listen() => RustLib.instance.api.crateApiQuickshareRsQuickShareListen(
+    that: this,
+  );
+
+  /// The port of the receiver.
+  Future<int> port() => RustLib.instance.api.crateApiQuickshareRsQuickSharePort(
+    that: this,
+  );
+
+  /// Answers an [RsQuickShareEvent::Introduction]. Returns `false` when the
+  /// transfer is already gone, e.g. because it timed out.
+  Future<bool> respondIntroduction({required BigInt connectionId, required bool accept}) =>
+      RustLib.instance.api.crateApiQuickshareRsQuickShareRespondIntroduction(that: this, connectionId: connectionId, accept: accept);
+
+  /// Sends files and/or a text to [device], reporting progress on [sink].
+  ///
+  /// [RsQuickShareSendEvent::Connected::pin] must match the PIN the
+  /// receiver shows; that comparison is the only authentication the
+  /// protocol has, so the application has to display it.
+  ///
+  /// Failures are emitted as [RsQuickShareSendEvent::Failed]: a returned
+  /// `Result` of a function taking a [StreamSink] is discarded by
+  /// flutter_rust_bridge and would only become an uncaught async error.
+  Stream<RsQuickShareSendEvent> send({
+    required RsQuickShareDevice device,
+    required List<RsQuickShareSendItem> items,
+    required RsCancellationToken cancel,
+  }) => RustLib.instance.api.crateApiQuickshareRsQuickShareSend(that: this, device: device, items: items, cancel: cancel);
+
+  /// Stops the receiver and the discovery. Does nothing when already
+  /// stopped.
+  Future<void> stop() => RustLib.instance.api.crateApiQuickshareRsQuickShareStop(
     that: this,
   );
 }

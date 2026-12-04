@@ -73,6 +73,7 @@ class Translations with BaseTranslations<AppLocale, Translations> {
   late final Translations$tray$en tray = Translations$tray$en.internal(_root);
   late final Translations$web$en web = Translations$web$en.internal(_root);
   late final Translations$assetPicker$en assetPicker = Translations$assetPicker$en.internal(_root);
+  late final Translations$quickShare$en quickShare = Translations$quickShare$en.internal(_root);
 }
 
 // Path: general
@@ -946,6 +947,52 @@ class Translations$assetPicker$en {
 
   /// en: 'count'
   String get sUnitAssetCountLabel => 'count';
+}
+
+// Path: quickShare
+class Translations$quickShare$en {
+  Translations$quickShare$en.internal(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// en: 'Quick Share'
+  String get title => 'Quick Share';
+
+  /// en: 'Quick Share request'
+  String get incomingTitle => 'Quick Share request';
+
+  /// en: '(one) {{sender} wants to send one item.} (other) {{sender} wants to send {count} items.}'
+  String senderWantsToSend({required num count, required Object sender}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(
+    count,
+    one: '${sender} wants to send one item.',
+    other: '${sender} wants to send ${count} items.',
+  );
+
+  /// en: 'Compare this PIN with the other device before accepting.'
+  String get comparePin => 'Compare this PIN with the other device before accepting.';
+
+  /// en: 'PIN: {pin}'
+  String pin({required Object pin}) => 'PIN: ${pin}';
+
+  /// en: 'Receiving from {sender}…'
+  String receiving({required Object sender}) => 'Receiving from ${sender}…';
+
+  /// en: 'Transfer complete'
+  String get completed => 'Transfer complete';
+
+  /// en: 'Transfer failed: {error}'
+  String failed({required Object error}) => 'Transfer failed: ${error}';
+
+  /// en: 'Transfer declined'
+  String get rejected => 'Transfer declined';
+
+  /// en: 'Message'
+  String get message => 'Message';
+
+  /// en: 'Quick Share discovery stopped: {error}'
+  String discoveryFailed({required Object error}) => 'Quick Share discovery stopped: ${error}';
 }
 
 // Path: receiveTab.infoBox

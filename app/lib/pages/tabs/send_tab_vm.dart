@@ -10,6 +10,7 @@ import 'package:localsend_app/pages/web_share_page.dart';
 import 'package:localsend_app/provider/favorites_provider.dart';
 import 'package:localsend_app/provider/local_ip_provider.dart';
 import 'package:localsend_app/provider/network/nearby_devices_provider.dart';
+import 'package:localsend_app/provider/network/quickshare_provider.dart';
 import 'package:localsend_app/provider/network/scan_facade.dart';
 import 'package:localsend_app/provider/network/send_provider.dart';
 import 'package:localsend_app/provider/selection/selected_sending_files_provider.dart';
@@ -52,7 +53,12 @@ final sendTabVmProvider = ViewProvider((ref) {
   final sendMode = ref.watch(settingsProvider.select((s) => s.sendMode));
   final selectedFiles = ref.watch(selectedSendingFilesProvider);
   final localIps = ref.watch(localIpProvider).localIps;
-  final nearbyDevices = ref.watch(nearbyDevicesProvider).allDevices.values;
+  // Quick Share devices have their own discovery; they are listed next to
+  // the LocalSend ones and routed by their channel in [SendNotifier].
+  final nearbyDevices = [
+    ...ref.watch(nearbyDevicesProvider).allDevices.values,
+    ...ref.watch(quickShareProvider).devices.values,
+  ];
   final favoriteDevices = ref.watch(favoritesProvider);
 
   return SendTabVm(

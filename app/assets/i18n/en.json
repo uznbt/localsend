@@ -589,5 +589,21 @@
     "sActionUseCameraHint": "use camera",
     "sNameDurationLabel": "duration",
     "sUnitAssetCountLabel": "count"
+  },
+  "quickShare": {
+    "title": "Quick Share",
+    "incomingTitle": "Quick Share request",
+    "senderWantsToSend(plural, param=count)": {
+      "one": "{sender} wants to send one item.",
+      "other": "{sender} wants to send {count} items."
+    },
+    "comparePin": "Compare this PIN with the other device before accepting.",
+    "pin": "PIN: {pin}",
+    "receiving": "Receiving from {sender}…",
+    "completed": "Transfer complete",
+    "failed": "Transfer failed: {error}",
+    "rejected": "Transfer declined",
+    "message": "Message",
+    "discoveryFailed": "Quick Share discovery stopped: {error}"
   }
 }

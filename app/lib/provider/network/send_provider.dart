@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
+import 'package:localsend_app/gen/strings.g.dart';
 import 'package:localsend_app/model/cross_file.dart';
 import 'package:localsend_app/model/send_mode.dart';
 import 'package:localsend_app/model/state/send/send_session_state.dart';
@@ -11,9 +13,12 @@ import 'package:localsend_app/pages/send_page.dart';
 import 'package:localsend_app/provider/device_info_provider.dart';
 import 'package:localsend_app/provider/file_transfer_provider.dart';
 import 'package:localsend_app/provider/http_provider.dart';
+import 'package:localsend_app/provider/network/quickshare_provider.dart';
 import 'package:localsend_app/provider/selection/selected_sending_files_provider.dart';
 import 'package:localsend_app/provider/settings_provider.dart';
 import 'package:localsend_app/util/message_preview.dart';
+import 'package:localsend_app/util/native/directories.dart';
+import 'package:localsend_app/util/ui/snackbar.dart';
 import 'package:localsend_app/widget/dialogs/pin_dialog.dart';
 import 'package:localsend_isolates/isolate.dart';
 import 'package:localsend_isolates/model/device.dart';
@@ -90,6 +95,16 @@ class SendNotifier extends Notifier<Map<String, SendSessionState>> {
     required List<CrossFile> files,
     required bool background,
   }) async {
+    final quickShareChannel = target.channels.whereType<QuickShareChannel>().firstOrNull;
+    if (quickShareChannel != null) {
+      return _startQuickShareSession(
+        target: target,
+        channel: quickShareChannel,
+        files: files,
+        background: background,
+      );
+    }
+
     // Pinned to the device the user picked, so the request is not sent at all
     // if someone else answers on that address.
     final client = ref.read(httpProvider).pinnedTo(target.fingerprint);
@@ -484,6 +499,162 @@ class SendNotifier extends Notifier<Map<String, SendSessionState>> {
     await _sendLoop(sessionId, sendingFiles);
   }
 
+  /// Sends [files] over the Quick Share protocol instead of LocalSend v2.
+  ///
+  /// Quick Share has no prepare-upload step: the receiver is asked after the
+  /// handshake and answers on the same connection, so the session goes from
+  /// `waiting` straight to `sending`. The receiver shows the same PIN that
+  /// [QuickShareService.sendToEndpoint] reports; comparing both screens is the
+  /// only authentication the protocol has.
+  Future<void> _startQuickShareSession({
+    required Device target,
+    required QuickShareChannel channel,
+    required List<CrossFile> files,
+    required bool background,
+  }) async {
+    final sessionId = _uuid.v4();
+    final selectedFiles = files.map((file) => (id: _uuid.v4(), file: file)).toList();
+
+    state = state.updateSession(
+      sessionId: sessionId,
+      state: (_) => SendSessionState(
+        sessionId: sessionId,
+        remoteSessionId: null,
+        background: background,
+        status: SessionStatus.waiting,
+        target: target,
+        files: {
+          for (final (:id, :file) in selectedFiles)
+            id: SendingFile(
+              file: FileDto(
+                id: id,
+                fileName: file.name,
+                size: file.size,
+                fileType: file.fileType,
+                hash: null,
+                preview: files.length == 1 && file.fileType == FileType.text ? createMessagePreview(file.bytes) : null,
+                metadata: null,
+              ),
+              token: null,
+              thumbnail: file.thumbnail,
+              asset: file.asset,
+              path: file.path,
+              bytes: file.bytes,
+              errorMessage: null,
+            ),
+        },
+        // Quick Share carries no checksums, so there is nothing to calculate.
+        hashedFileCount: selectedFiles.length,
+        startTime: null,
+        endTime: null,
+        sendingTasks: const [],
+        errorMessage: null,
+      ),
+    );
+
+    ref
+        .notifier(fileTransferProvider)
+        .setStatuses(
+          sessionId: sessionId,
+          statuses: {for (final f in selectedFiles) f.id: FileStatus.queue},
+        );
+
+    if (!background) {
+      unawaited(
+        // ignore: use_build_context_synchronously
+        Routerino.context
+            .pushAndRemoveUntil(
+              removeUntil: HomePage,
+              transition: RouterinoTransition.fade(),
+              builder: () => ProgressPage(
+                showAppBar: false,
+                closeSessionOnClose: true,
+                sessionId: sessionId,
+              ),
+            )
+            .then((_) {
+              // The page was popped (e.g. backing out mid-transfer), so the session
+              // runs in background again and is removed silently on success.
+              setBackground(sessionId, true);
+            }),
+      );
+    }
+
+    state = state.updateSession(
+      sessionId: sessionId,
+      state: (s) => s?.copyWith(
+        status: SessionStatus.sending,
+        startTime: DateTime.now().millisecondsSinceEpoch,
+      ),
+    );
+
+    TransferNotification.start(sessionId: sessionId, receiving: false);
+
+    final result = await ref
+        .notifier(quickShareProvider)
+        .sendToEndpoint(
+          endpointId: channel.endpointId,
+          files: files,
+          cacheDirectory: await getCacheDirectory(),
+          sessionId: sessionId,
+          onPin: (pin) {
+            if (state[sessionId] != null) {
+              Routerino.context.showSnackBar(t.quickShare.pin(pin: pin));
+            }
+          },
+          onProgress: (transferred, _) {
+            if (state[sessionId] != null) {
+              _updateQuickShareProgress(sessionId: sessionId, files: selectedFiles, transferred: transferred);
+            }
+          },
+        );
+
+    if (state[sessionId] == null) {
+      // Cancelled while the transfer was running; the session is already gone.
+      return;
+    }
+
+    final transferNotifier = ref.notifier(fileTransferProvider);
+    if (result.isFinished) {
+      transferNotifier.setStatuses(
+        sessionId: sessionId,
+        statuses: {for (final f in selectedFiles) f.id: FileStatus.finished},
+      );
+    } else {
+      _logger.warning('Quick Share send to ${target.alias} failed: ${result.error}');
+      transferNotifier.setStatuses(
+        sessionId: sessionId,
+        statuses: {for (final f in selectedFiles) f.id: FileStatus.failed},
+      );
+      state = state.updateSession(
+        sessionId: sessionId,
+        state: (s) => s?.copyWith(errorMessage: result.error),
+      );
+    }
+
+    _finish(sessionId: sessionId);
+  }
+
+  /// Maps the bytes Quick Share sent for the whole session onto the individual
+  /// files: the payloads are sent one after another, in this order.
+  void _updateQuickShareProgress({
+    required String sessionId,
+    required List<({String id, CrossFile file})> files,
+    required int transferred,
+  }) {
+    final transferNotifier = ref.notifier(fileTransferProvider);
+    var consumed = 0;
+    for (final (:id, :file) in files) {
+      final fileTransferred = (transferred - consumed).clamp(0, file.size);
+      final progress = file.size == 0 ? 1.0 : fileTransferred / file.size;
+      transferNotifier.setProgress(sessionId: sessionId, fileId: id, progress: progress);
+      if (progress >= 1) {
+        transferNotifier.setStatus(sessionId: sessionId, fileId: id, status: FileStatus.finished);
+      }
+      consumed += file.size;
+    }
+  }
+
   /// Tells the discovery whether [target] could be reached at the address it
   /// was dialed at: without an [error] the address is marked as working in
   /// the outgoing direction, with one — the reason — as failed.
@@ -823,6 +994,9 @@ class SendNotifier extends Notifier<Map<String, SendSessionState>> {
   void _cancelRunningRequests(SendSessionState state) {
     _hashCancelTokens.remove(state.sessionId)?.cancel();
     _prepareUploadCancelTokens.remove(state.sessionId)?.cancel();
+    // A Quick Share send has no upload task in the isolate: its own token
+    // aborts the transfer and tells the receiver.
+    ref.notifier(quickShareProvider).cancelSend(state.sessionId);
 
     for (final task in state.sendingTasks ?? <SendingTask>[]) {
       ref
