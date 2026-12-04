@@ -21,6 +21,16 @@ pub enum AirdropError {
     Unsupported { what: &'static str, value: String },
     #[error("{what} exceeds the {limit}-byte limit")]
     TooLarge { what: &'static str, limit: u64 },
+    #[error("invalid property list: {0}")]
+    Plist(String),
+    #[error("TLS: {0}")]
+    Tls(String),
+    #[error("the receiver answered {status} to {path}")]
+    Status { status: u16, path: &'static str },
+    #[error("the receiver refused the transfer")]
+    Refused,
+    #[error("HTTP: {0}")]
+    Http(String),
     #[error(transparent)]
     Io(#[from] std::io::Error),
 }

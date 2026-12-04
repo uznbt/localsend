@@ -15,6 +15,11 @@
 //! LocalSend v2 protocol.
 
 pub mod awdl;
+pub mod client;
 pub mod cpio;
 pub mod dvzip;
 pub mod error;
+pub mod protocol;
+pub mod server;
+pub(crate) mod temp;
+pub mod tls;
