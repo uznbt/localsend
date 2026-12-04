@@ -85,7 +85,10 @@ impl Peer {
             .or_else(|| self.addresses.iter().find(|ip| ip.is_ipv6()))
             .or_else(|| self.addresses.first())?;
         Some(match ip {
-            IpAddr::V6(v6) => SocketAddr::V6(SocketAddrV6::new(*v6, self.port, 0, scope_id)),
+            IpAddr::V6(v6) => {
+                let scope = if link_local(ip) { scope_id } else { 0 };
+                SocketAddr::V6(SocketAddrV6::new(*v6, self.port, 0, scope))
+            }
             IpAddr::V4(v4) => SocketAddr::V4(SocketAddrV4::new(*v4, self.port)),
         })
     }
@@ -262,6 +265,30 @@ mod tests {
     #[test]
     fn a_receiver_without_capabilities_is_not_viable() {
         assert!(!peer(Some("1")).is_viable());
+    }
+
+    #[test]
+    fn a_link_local_peer_keeps_the_scope() {
+        let peer = peer(Some("137"));
+        assert_eq!(
+            peer.socket_addr(13).unwrap(),
+            "[fe80::1234%13]:8771".parse().unwrap()
+        );
+    }
+
+    #[test]
+    fn a_global_peer_is_not_scoped() {
+        let peer = peer_from_parts(
+            "Test receiver._airdrop._tcp.local.".to_string(),
+            "test.local.".to_string(),
+            8771,
+            std::iter::once("2001:db8::1".parse().unwrap()),
+            Some("137"),
+        );
+        assert_eq!(
+            peer.socket_addr(13).unwrap(),
+            "[2001:db8::1]:8771".parse().unwrap()
+        );
     }
 
     #[test]
