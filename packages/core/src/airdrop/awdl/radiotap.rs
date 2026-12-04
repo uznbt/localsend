@@ -86,16 +86,7 @@ pub struct ChannelInfo {
 impl ChannelInfo {
     /// Converts the centre frequency to an 802.11 channel number.
     pub fn channel_number(self) -> Option<u8> {
-        let frequency = self.frequency_mhz;
-        let channel = match frequency {
-            2484 => 14,
-            2412..=2472 => (frequency - 2407) / 5,
-            4910..=4980 => (frequency - 4000) / 5,
-            5000..=5895 => (frequency - 5000) / 5,
-            5955..=7115 => (frequency - 5950) / 5,
-            _ => return None,
-        };
-        Some(channel as u8)
+        crate::airdrop::awdl::channels::channel(u32::from(self.frequency_mhz))
     }
 }
 

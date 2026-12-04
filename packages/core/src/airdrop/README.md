@@ -27,7 +27,7 @@ cargo clippy -p localsend --features airdrop
 | AWDL TLVs (sync, election v1/v2, channel sequence, data path, ARPA, version) | done, unit tested |
 | Master election and sync/EAW clock | done, unit tested |
 | Monitor-mode transport (`AF_PACKET`) | done, needs `CAP_NET_RAW` |
-| Channel hopping | not yet; the monitor interface has to be put on a channel by the caller |
+| Channel control via nl80211 | done, needs `CAP_NET_ADMIN`; the hopping scheduler is not written yet |
 | Interface address = AWDL address | not yet; the probe uses the card's own address |
 | mDNS `_airdrop._tcp`, `/Discover`, `/Ask`, `/Upload`, CPIO | not yet |
 | TUN device (`awdl0`) and IP over AWDL | not yet |
@@ -39,22 +39,22 @@ cargo run -p localsend --features airdrop --example awdl_probe -- \
   --interface mon0 --channel 6
 ```
 
-The probe injects a probe request (control) and a periodic synchronisation
-frame with the same TLVs macOS sends, then reads the interface back. A card
-that injects echoes its own frames, which exercises radiotap, the 802.11
-header, the AWDL body and every TLV without needing an Apple device.
+The probe tunes the interface through nl80211 (`SET_WIPHY`, read back with
+`GET_INTERFACE`), injects a probe request (control) and a periodic
+synchronisation frame with the same TLVs macOS sends, then reads the interface
+back. A card that injects echoes its own frames, which exercises radiotap, the
+802.11 header, the AWDL body and every TLV without needing an Apple device.
 
 On `iwlwifi` a dedicated monitor interface created next to the associated
 uplink receives but does not transmit reliably; the probe then reports that
 only the control frame came back. Taking the uplink over works:
 
 ```bash
-# save the connection name and channel first, then:
+# save the connection name first, then:
 sudo nmcli device set wlan0 managed no
 sudo ip link set wlan0 down
 sudo iw dev wlan0 set type monitor
 sudo ip link set wlan0 up
-sudo iw dev wlan0 set channel <current channel>
 cargo run -p localsend --features airdrop --example awdl_probe -- \
   --interface wlan0 --channel <current channel>
 # restore:

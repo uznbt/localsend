@@ -19,11 +19,10 @@ fn main() {
     use localsend::airdrop::awdl::monitor::MonitorSocket;
     use localsend::airdrop::awdl::radiotap;
     use localsend::airdrop::awdl::{parse_frame, MacAddr, ParsedFrame};
-    use std::process::Command;
     use std::time::{Duration, Instant};
 
     let mut interface = "mon0".to_owned();
-    let mut channel: Option<u32> = None;
+    let mut channel: Option<u8> = None;
     let mut duration = Duration::from_secs(5);
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
@@ -55,13 +54,8 @@ fn main() {
 
     if let Some(channel) = channel {
         println!("setting {interface} to channel {channel}");
-        match Command::new("iw")
-            .args(["dev", &interface, "set", "channel", &channel.to_string()])
-            .status()
-        {
-            Ok(status) if status.success() => {}
-            Ok(status) => eprintln!("iw exited with {status}; continuing anyway"),
-            Err(error) => eprintln!("cannot run iw: {error}; continuing anyway"),
+        if let Err(error) = tune(&interface, channel) {
+            eprintln!("cannot set channel {channel}: {error}; continuing anyway");
         }
     }
 
@@ -93,7 +87,7 @@ fn main() {
         }
     );
 
-    let channel = channel.unwrap_or(6) as u8;
+    let channel = channel.unwrap_or(6);
     let probe = probe_request(self_addr, channel);
     let awdl = awdl_frame(self_addr);
 
@@ -200,6 +194,30 @@ fn interface_address(interface: &str) -> Option<localsend::airdrop::awdl::MacAdd
         .trim()
         .parse()
         .ok()
+}
+
+/// Retunes the interface through nl80211 and reads the frequency back.
+#[cfg(target_os = "linux")]
+fn tune(interface: &str, channel: u8) -> Result<(), String> {
+    use localsend::airdrop::awdl::nl80211::Nl80211;
+
+    let ifindex: u32 = std::fs::read_to_string(format!("/sys/class/net/{interface}/ifindex"))
+        .map_err(|error| format!("cannot read the ifindex: {error}"))?
+        .trim()
+        .parse()
+        .map_err(|error| format!("cannot parse the ifindex: {error}"))?;
+
+    let mut nl80211 = Nl80211::connect().map_err(|error| error.to_string())?;
+    let frequency = nl80211
+        .set_channel(ifindex, channel)
+        .map_err(|error| error.to_string())?;
+    match nl80211.interface_frequency(ifindex) {
+        Ok(Some(actual)) if actual == frequency => println!("tuned to {actual} MHz"),
+        Ok(Some(actual)) => println!("requested {frequency} MHz, interface reports {actual} MHz"),
+        Ok(None) => println!("tuned to {frequency} MHz (interface reports no frequency)"),
+        Err(error) => println!("tuned to {frequency} MHz (read-back failed: {error})"),
+    }
+    Ok(())
 }
 
 #[cfg(target_os = "linux")]

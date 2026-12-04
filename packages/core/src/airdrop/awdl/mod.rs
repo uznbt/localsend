@@ -1,10 +1,13 @@
 //! The AWDL link layer.
 
+pub mod channels;
 pub mod election;
 pub mod frame;
 pub mod mac;
 #[cfg(target_os = "linux")]
 pub mod monitor;
+#[cfg(target_os = "linux")]
+pub mod nl80211;
 pub mod radiotap;
 pub mod sync;
 
