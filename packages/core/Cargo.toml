@@ -72,9 +72,13 @@ required-features = ["airdrop"]
 name = "awdl_run"
 required-features = ["airdrop"]
 
+[[example]]
+name = "airdrop_run"
+required-features = ["airdrop"]
+
 [features]
 default = []
-airdrop = ["dep:flate2", "dep:plist", "dep:rcgen", "http-body-util", "hyper", "hyper-util", "rustls", "tokio-rustls", "tokio-util"]
+airdrop = ["dep:flate2", "dep:plist", "dep:rcgen", "http-body-util", "hyper", "hyper-util", "mdns-sd", "rustls", "tokio-rustls", "tokio-util"]
 crypto = ["ed25519-dalek", "dep:rcgen", "rsa", "sha2", "tokio-util"]
 discovery = ["http", "multicast"]
 http = ["crypto", "form_urlencoded", "http-body-util", "hyper", "hyper-util", "if-addrs", "pem", "percent-encoding", "reqwest", "rustls", "socket2", "time", "tokio-rustls", "tokio-util", "x509-parser"]

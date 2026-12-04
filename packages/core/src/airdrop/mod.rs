@@ -8,8 +8,10 @@
 //!
 //! * [`awdl`] — the link layer: action frames, master election, synchronisation
 //!   and the raw monitor-mode transport.
-//! * The application layer (mDNS, `/Discover`, `/Ask`, `/Upload`, CPIO) is not
-//!   implemented yet.
+//! * [`discovery`], [`server`], [`client`], [`cpio`], [`dvzip`] — the
+//!   application layer: `_airdrop._tcp` mDNS, the HTTPS endpoints and the
+//!   archive formats.
+//! * [`service`] — a node that puts both layers together on one host.
 //!
 //! This module is behind the `airdrop` Cargo feature and does not touch the
 //! LocalSend v2 protocol.
@@ -17,9 +19,11 @@
 pub mod awdl;
 pub mod client;
 pub mod cpio;
+pub mod discovery;
 pub mod dvzip;
 pub mod error;
 pub mod protocol;
 pub mod server;
+pub mod service;
 pub(crate) mod temp;
 pub mod tls;

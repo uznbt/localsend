@@ -9,7 +9,7 @@ needs two layers:
 1. **AWDL** — the link layer in this directory: action frames, master election,
    synchronisation, channel sequence and a monitor-mode transport.
 2. **AirDrop** — mDNS (`_airdrop._tcp`), the HTTPS endpoints (`/Discover`,
-   `/Ask`, `/Upload`) and CPIO archives. Not implemented yet.
+   `/Ask`, `/Upload`) and CPIO archives.
 
 The module sits behind the `airdrop` Cargo feature and does not touch the
 LocalSend v2 protocol.
@@ -30,7 +30,12 @@ cargo clippy -p localsend --features airdrop
 | Channel control via nl80211 | done, needs `CAP_NET_ADMIN`; the runtime retunes every extended window with `--hop` |
 | TUN device (`awdl0`), EUI-64 addresses, IPv6 framing | done; the address is configured through rtnetlink |
 | Runtime loop: election, PSF/MIF, data path, channel hopping | done, hardware tested |
-| mDNS `_airdrop._tcp`, `/Discover`, `/Ask`, `/Upload`, CPIO | not yet |
+| DVZip and CPIO codecs | done, unit tested |
+| Binary plists, TLS identity, `/Discover`, `/Ask`, `/Upload` | done, loopback and hardware tested |
+| mDNS `_airdrop._tcp` advertisement and browse | done, bound to the AWDL interface |
+| Node wiring: runtime thread + receiver + mDNS | done, hardware tested |
+| Contacts-only mode (Apple-issued identity) | out of scope |
+| Real iPhone/Mac interop | untested: no Apple device on hand |
 
 Hardware probe (validated on an Intel 8265 with `iwlwifi`):
 
@@ -106,6 +111,52 @@ On the Intel 8265, a 14 s fixed-channel run sent and received 338 action frames
 and 38 data frames, every one of them echoed by the card. A 10 s hopping run
 still sent 240 action frames, so the card survives retuning twice per 131 ms
 cycle; the lower count is the time `SET_WIPHY` takes out of the loop.
+
+## AirDrop layer
+
+`airdrop_run` is the complete node: the AWDL runtime on its own thread, the
+HTTPS receiver bound to `[fe80::…%awdl0]:8771`, and an mDNS daemon restricted
+to `awdl0`.
+
+```bash
+sudo airdrop_run --monitor wlan0 --channel 149 --destination ~/Downloads
+```
+
+The receiver answers `/Discover` with its name, model and media capabilities.
+`/Ask` runs the optional consent callback; when it accepts, the `TransferID` is
+registered for `transfer_timeout` (two minutes by default) and the matching
+`/Upload` may arrive on the same connection or a new one. A body is streamed to
+a temporary file, decoded from DVZip to CPIO, and each member is written with
+`create_new`, so an archive can neither overwrite an existing file nor escape
+the destination directory. Member count, wire size and decompressed size are
+bounded, and a failed transfer removes everything it wrote.
+
+The sender mirrors sharingd: `/Discover` on one TLS connection, then a fresh
+connection for `/Ask` and `/Upload`, because sharingd closes its discovery
+handler after answering. The upload is framed in a temporary file and streamed,
+so a multi-gigabyte video does not have to fit in memory.
+
+TLS uses a freshly generated self-signed identity. AirDrop's "Everyone" mode
+validates no chain, only the handshake signature, so the verifiers accept any
+certificate but still reject a forged signature. "Contacts Only" requires an
+Apple-issued certificate and is not supported.
+
+mDNS advertises `_airdrop._tcp` with `flags=137` (`URL | MIXED_TYPES |
+DISCOVER`) and `DeviceSupportFlags=111611` in `/Discover`. The daemon is told to
+include `awdl*` interfaces, which it filters out as Apple peer-to-peer by
+default.
+
+Because the card echoes injected frames, one machine can reach its own
+link-local address over the radio. `--send-self` uses that for an end-to-end
+test with no Apple device:
+
+```bash
+sudo airdrop_run --monitor wlan0 --channel 149 \
+  --destination /tmp/airdrop-dst --send-self /tmp/hello.txt /tmp/data.bin
+```
+
+A run on the Intel 8265 transferred a text file and a 300 000-byte random file;
+both arrived byte-identical and no temporary file was left behind.
 
 ## Wire format
 

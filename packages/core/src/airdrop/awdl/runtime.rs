@@ -183,6 +183,12 @@ impl Runtime {
         self.link_local
     }
 
+    /// The interface index of the TUN device, needed to scope a link-local
+    /// socket address.
+    pub fn ifindex(&self) -> Result<u32> {
+        self.tun.ifindex()
+    }
+
     pub fn election(&self) -> &ElectionState {
         &self.election
     }

@@ -31,6 +31,8 @@ pub enum AirdropError {
     Refused,
     #[error("HTTP: {0}")]
     Http(String),
+    #[error("mDNS: {0}")]
+    Discovery(String),
     #[error(transparent)]
     Io(#[from] std::io::Error),
 }
